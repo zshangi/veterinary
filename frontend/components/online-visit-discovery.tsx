@@ -10,6 +10,7 @@ import {
   PublicSlot,
   mediaUrl,
 } from "@/lib/api";
+import { PersianDatePicker } from "@/components/public-veterinarian-profile";
 
 const PAGE_SIZE = 6;
 
@@ -172,7 +173,7 @@ export function OnlineVisitDiscovery() {
       <section className="online-visit-hero">
         <div className="container">
           <div className="online-visit-intro">
-            <span className="eyebrow">ویزیت آنلاین پتورا</span>
+            <span className="eyebrow">ویزیت آنلاین پپیتوس</span>
             <h1>
               زمان مناسب را پیدا کنید،
               <br />
@@ -207,12 +208,7 @@ export function OnlineVisitDiscovery() {
               <span>
                 تاریخ دلخواه <small>اختیاری</small>
               </span>
-              <input
-                type="date"
-                value={date}
-                min={new Date().toISOString().slice(0, 10)}
-                onChange={(event) => setDate(event.target.value)}
-              />
+              <PersianDatePicker value={date} onChange={setDate} />
             </label>
             <label>
               <span>

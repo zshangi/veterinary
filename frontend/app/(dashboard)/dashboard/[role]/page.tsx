@@ -16,6 +16,7 @@ export default function DashboardPage({ params }: { params: { role: string } }) 
     if (!roles[params.role]) { router.replace('/not-found'); return; }
     apiFetch<AuthUser>('/auth/me').then((currentUser) => {
       if (currentUser.role !== roles[params.role]) { router.replace(`/dashboard/${currentUser.role === 'pet_shop_manager' ? 'pet-shop' : currentUser.role}`); return; }
+      if (params.role === 'customer') { router.replace('/dashboard/customer/appointments'); return; }
       setUser(currentUser);
     }).catch(() => router.replace('/login'));
   }, [params.role, router]);

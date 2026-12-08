@@ -38,7 +38,8 @@ def _periods_for_date(db: Session, profile: VeterinarianProfile, requested_date:
         for period in db.scalars(
             select(VeterinarianAvailability).where(
                 VeterinarianAvailability.veterinarian_profile_id == profile.id,
-                VeterinarianAvailability.weekday == requested_date.weekday(),
+                # The UI week is Persian: Saturday=0, Sunday=1, ... Friday=6.
+                VeterinarianAvailability.weekday == (requested_date.weekday() + 2) % 7,
                 VeterinarianAvailability.is_active.is_(True),
             )
         ).all()

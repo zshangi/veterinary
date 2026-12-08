@@ -27,7 +27,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         const user = await apiFetch<AuthUser>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
         await refreshUser();
         const next = new URLSearchParams(window.location.search).get('next');
-        router.push(next && next.startsWith('/') ? next : `/dashboard/${user.role === 'pet_shop_manager' ? 'pet-shop' : user.role}`);
+      router.push(next && next.startsWith('/') ? next : user.role === 'customer' ? '/dashboard/customer/appointments' : `/dashboard/${user.role === 'pet_shop_manager' ? 'pet-shop' : user.role}`);
       }
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'خطایی رخ داد'); }
     finally { setLoading(false); }

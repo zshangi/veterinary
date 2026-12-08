@@ -254,7 +254,7 @@ export function FormDateInput({
       >
         <span>
           {selected
-            ? `${selected.jy.toLocaleString("fa-IR")}/${String(selected.jm).padStart(2, "0")}/${String(selected.jd).padStart(2, "0")}`
+            ? `${selected.jy.toLocaleString("fa-IR", { useGrouping: false })}/${String(selected.jm).padStart(2, "0")}/${String(selected.jd).padStart(2, "0")}`
             : "انتخاب تاریخ"}
         </span>
         <span aria-hidden="true">▣</span>
@@ -271,7 +271,7 @@ export function FormDateInput({
             </button>
             <strong>
               {persianMonths[view.month - 1]}{" "}
-              {view.year.toLocaleString("fa-IR")}
+              {view.year.toLocaleString("fa-IR", { useGrouping: false })}
             </strong>
             <button
               type="button"

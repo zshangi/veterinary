@@ -130,6 +130,7 @@ def search_public_availability(
 def list_public_veterinarians(
     search: Annotated[str | None, Query(max_length=120)] = None,
     specialty: Annotated[str | None, Query(max_length=120)] = None,
+    requested_date: Annotated[date | None, Query(alias="date")] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     db: Session = Depends(get_db),
@@ -148,14 +149,20 @@ def list_public_veterinarians(
         filters.append(or_(specialties_text.ilike(f"%{specialty.strip()}%"), specialties_text.ilike(f"%{encoded}%")))
 
     base = select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(*filters)
-    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
-    profiles = list(
-        db.scalars(
-            base.order_by(VeterinarianProfile.full_name.asc(), VeterinarianProfile.id.asc())
-            .offset(offset)
-            .limit(limit)
-        ).all()
-    )
+    if requested_date:
+        profiles = list(db.scalars(base.order_by(VeterinarianProfile.full_name.asc(), VeterinarianProfile.id.asc())).all())
+        profiles = [profile for profile in profiles if _slots_for_search(profile, db, requested_date, None)]
+        total = len(profiles)
+        profiles = profiles[offset:offset + limit]
+    else:
+        total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
+        profiles = list(
+            db.scalars(
+                base.order_by(VeterinarianProfile.full_name.asc(), VeterinarianProfile.id.asc())
+                .offset(offset)
+                .limit(limit)
+            ).all()
+        )
     return PublicVeterinarianPage(
         items=[_summary(profile) for profile in profiles], total=total, offset=offset, limit=limit
     )

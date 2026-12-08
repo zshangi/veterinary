@@ -75,7 +75,7 @@ export function HeroCarousel() {
       className="carousel"
       role="region"
       aria-roledescription="carousel"
-      aria-label="پیشنهادهای پتورا"
+      aria-label="پیشنهادهای پپیتوس"
       tabIndex={0}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -115,7 +115,7 @@ export function HeroCarousel() {
               priority={i === 0}
             />
             {/* <div className="slide-content">
-              <span className="slide-kicker">پتورا</span>
+              <span className="slide-kicker">پپیتوس</span>
               <h2>{slide.title}</h2>
               <p>{slide.text}</p>
             </div> */}
