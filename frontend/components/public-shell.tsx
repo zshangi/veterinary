@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { AuthForm } from "@/components/auth-form";
 
-type Role = "admin" | "pet_shop_manager" | "veterinarian" | "customer";
+type Role = "admin" | "pet_shop_manager" | "veterinarian" | "dog_walker" | "customer";
 function dashboardPath(role: Role) {
+  if (role === "dog_walker") return "/dashboard/dog-walker";
   return role === "pet_shop_manager"
     ? "/dashboard/pet-shop"
     : `/dashboard/${role}`;
@@ -16,6 +17,7 @@ function dashboardPath(role: Role) {
 function profilePath(role: Role) {
   if (role === "customer") return "/dashboard/customer/profile";
   if (role === "veterinarian") return "/dashboard/veterinarian/profile";
+  if (role === "dog_walker") return "/dashboard/dog-walker/profile";
   return dashboardPath(role);
 }
 function initials(email: string) {
@@ -85,6 +87,8 @@ function drawerLinks(role: Role | null) {
       ["برنامه کاری", "/dashboard/veterinarian/availability", "calendar"],
       ["گفت‌وگوها", "/dashboard/veterinarian/appointments", "triage"],
     ] as const;
+  if (role === "dog_walker")
+    return [["داشبورد dog walker", "/dashboard/dog-walker", "user"], ["پروفایل من", "/dashboard/dog-walker/profile", "user"], ["زمان‌های آزاد", "/dashboard/dog-walker/availability", "calendar"]] as const;
   if (role === "customer")
     return [
       ["داشبورد من", "/dashboard/customer", "home"],
@@ -299,7 +303,7 @@ export function PublicHeader() {
                         ? "مشتری"
                         : user.role === "admin"
                           ? "مدیر"
-                          : "مدیر فروشگاه"}
+                          : user.role === "dog_walker" ? "dog walker" : "مدیر فروشگاه"}
                   </small>
                 </span>
               </>

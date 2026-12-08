@@ -6,8 +6,8 @@ import Link from 'next/link';
 import { apiFetch, AuthUser } from '@/lib/api';
 import { VeterinarianDashboard } from '@/components/veterinarian-dashboard';
 
-const labels: Record<string, string> = { customer: 'داشبورد مشتری', veterinarian: 'داشبورد دامپزشک', 'pet-shop': 'داشبورد مدیر پت‌شاپ', admin: 'داشبورد مدیر سیستم' };
-const roles: Record<string, AuthUser['role']> = { customer: 'customer', veterinarian: 'veterinarian', 'pet-shop': 'pet_shop_manager', admin: 'admin' };
+const labels: Record<string, string> = { customer: 'داشبورد مشتری', veterinarian: 'داشبورد دامپزشک', 'pet-shop': 'داشبورد مدیر پت‌شاپ', 'dog-walker': 'داشبورد dog walker', admin: 'داشبورد مدیر سیستم' };
+const roles: Record<string, AuthUser['role']> = { customer: 'customer', veterinarian: 'veterinarian', 'pet-shop': 'pet_shop_manager', 'dog-walker': 'dog_walker', admin: 'admin' };
 
 export default function DashboardPage({ params }: { params: { role: string } }) {
   const router = useRouter();

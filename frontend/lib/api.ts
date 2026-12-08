@@ -1,4 +1,13 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
+
+// A production build can accidentally retain the local development default.
+// When the site is opened through a server IP/domain, keep API calls on that
+// same host so the browser does not try to call its own localhost.
+export const API_BASE_URL = typeof window !== 'undefined' &&
+  /https?:\/\/localhost(?::\d+)?/i.test(configuredApiBaseUrl) &&
+  !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(window.location.hostname)
+  ? `${window.location.protocol}//${window.location.hostname}:8000/api/v1`
+  : configuredApiBaseUrl;
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
@@ -110,4 +119,9 @@ export type TriageSessionAnswer = { question_id: number; selected_option_id: num
 export type TriageResult = { id: number; overall_severity: TriageSeverity | null; calculation_rule_version: string | null; decision_status: 'pending_rules' | 'calculated' | 'unavailable'; action_type: string | null; symptoms: TriageSymptom[] };
 export type TriageSession = { id: number; user_id: number; pet_id: number; content_version_id: number; status: 'draft' | 'in_progress' | 'completed' | 'abandoned'; started_at: string | null; completed_at: string | null; additional_notes: string | null; symptoms: TriageSymptom[]; answers: TriageSessionAnswer[]; result: TriageResult | null };
 
-export type AuthUser = { id: number; email: string; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
+export type AuthUser = { id: number; email: string; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'dog_walker' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
+export type ShopCategory = { id: number; name: string; parent_id: number | null };
+export type ShopProduct = { id: number; name: string; price: string | number; description: string | null; category_id: number; category_name: string; is_active: boolean };
+export type ShopData = { categories: ShopCategory[]; products: ShopProduct[] };
+export type CustomerAddress = { id: number; label: string; address: string; postal_code: string | null };
+export type DogWalker = { id: number; full_name: string; phone_number: string | null; biography: string | null; service_area: string | null; customer_count: number };

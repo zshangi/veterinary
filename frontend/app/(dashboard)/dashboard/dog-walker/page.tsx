@@ -1,0 +1,1 @@
+export default function DogWalkerDashboard(){return <main className="dashboard-main"><div className="container"><div className="placeholder-card"><span className="badge">dog walker</span><h1>داشبورد شما</h1><p>پروفایل و زمان‌های آزاد خود را تکمیل کنید. پس از تأیید ادمین، برای مشتریان نمایش داده می‌شوید.</p></div></div></main>}

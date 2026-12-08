@@ -12,7 +12,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'customer' | 'veterinarian'>('customer');
+  const [role, setRole] = useState<'customer' | 'veterinarian' | 'dog_walker' | 'pet_shop_manager'>('customer');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" dir="ltr" />
     <label htmlFor="password">رمز عبور</label>
     <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} dir="ltr" />
-    {mode === 'register' && <><label htmlFor="role">نوع حساب</label><select id="role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="customer">مشتری</option><option value="veterinarian">دامپزشک</option></select></>}
+    {mode === 'register' && <><label htmlFor="role">نوع حساب</label><select id="role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="customer">مشتری</option><option value="veterinarian">دامپزشک</option><option value="dog_walker">dog walker</option><option value="pet_shop_manager">متصدی فروشگاه</option></select></>}
     {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="form-success" role="status">{message}</p>}
     <button className="primary-button" type="submit" disabled={loading}>{loading ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود' : 'ثبت‌نام'}</button>
   </form>;

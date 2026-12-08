@@ -22,7 +22,7 @@ _attempts: defaultdict[str, list[float]] = defaultdict(list)
 class RegisterRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=8, max_length=128)
-    role: Literal["customer", "veterinarian"] = "customer"
+    role: Literal["customer", "veterinarian", "dog_walker", "pet_shop_manager"] = "customer"
 
     @field_validator("email")
     @classmethod
@@ -136,13 +136,23 @@ def get_optional_current_user(
 
 
 def require_active_user(user: User = Depends(get_current_user)) -> User:
-    if user.account_status != AccountStatus.active:
+    if user.account_status == AccountStatus.disabled or (
+        user.account_status == AccountStatus.pending
+        and user.role not in (UserRole.dog_walker, UserRole.pet_shop_manager)
+    ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="حساب هنوز فعال نیست")
     return user
 
 
 def require_roles(*roles: UserRole):
-    def dependency(user: User = Depends(require_active_user)) -> User:
+    def dependency(user: User = Depends(get_current_user)) -> User:
+        # Service-provider applicants can complete their profile while waiting
+        # for admin review; they are never exposed publicly until approved.
+        if user.account_status == AccountStatus.disabled or (
+            user.account_status == AccountStatus.pending
+            and user.role not in (UserRole.dog_walker, UserRole.pet_shop_manager)
+        ):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="حساب هنوز فعال نیست")
         if user.role not in roles:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="دسترسی کافی نیست")
         return user
@@ -166,7 +176,7 @@ def register(
         email=payload.email,
         password_hash=hash_password(payload.password),
         role=role,
-        account_status=AccountStatus.active,
+        account_status=AccountStatus.pending if role in (UserRole.dog_walker, UserRole.pet_shop_manager) else AccountStatus.active,
     )
     db.add(user)
     db.commit()

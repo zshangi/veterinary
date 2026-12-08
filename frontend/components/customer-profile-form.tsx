@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, CustomerAddress } from '@/lib/api';
 
 type Profile = { full_name: string; phone_number: string | null; profile_image_url: string | null; address: string | null };
 
@@ -13,11 +13,20 @@ export function CustomerProfileForm() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addressLabel, setAddressLabel] = useState('');
+  const [addressText, setAddressText] = useState('');
   useEffect(() => {
     apiFetch<Profile>('/customers/me').then(setProfile).catch((requestError) => {
       if (requestError instanceof Error && requestError.message.includes('احراز هویت')) router.replace('/login');
     }).finally(() => setLoading(false));
+    apiFetch<CustomerAddress[]>('/customers/me/addresses').then(setAddresses).catch(() => undefined);
   }, [router]);
+  async function addAddress(event: FormEvent) {
+    event.preventDefault();
+    const item = await apiFetch<CustomerAddress>('/customers/me/addresses', { method: 'POST', body: JSON.stringify({ label: addressLabel, address: addressText }) });
+    setAddresses((items) => [item, ...items]); setAddressLabel(''); setAddressText('');
+  }
   async function save(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setMessage('');
     try { await apiFetch<Profile>('/customers/me', { method: 'PUT', body: JSON.stringify(profile) }); setMessage('پروفایل با موفقیت ذخیره شد.'); }
@@ -33,5 +42,5 @@ export function CustomerProfileForm() {
     <label htmlFor="address">آدرس</label><textarea id="address" value={profile.address ?? ''} onChange={(event) => setProfile({ ...profile, address: event.target.value })} rows={3} />
     {error && <p className="customer-message error" role="alert">{error}</p>}{message && <p className="customer-message success" role="status">{message}</p>}
     <button className="customer-primary" disabled={saving}>{saving ? 'در حال ذخیره…' : 'ذخیره پروفایل'}</button>
-  </form></div></div>;
+  </form><section className="customer-panel"><h2>آدرس‌های من</h2><p>برای استفاده از خدمات dog walker یک یا چند آدرس ذخیره کنید.</p>{addresses.map((item) => <div key={item.id} className="availability-list-item"><strong>{item.label}</strong><span>{item.address}</span></div>)}<form onSubmit={addAddress}><input placeholder="عنوان آدرس، مثلاً خانه" value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} required /><textarea placeholder="آدرس کامل" value={addressText} onChange={(event) => setAddressText(event.target.value)} required /><button className="customer-secondary">افزودن آدرس</button></form></section></div></div>;
 }

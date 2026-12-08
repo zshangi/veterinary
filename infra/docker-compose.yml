@@ -21,7 +21,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://petora:change-me-locally@postgres:5432/petora}
       APP_ENV: ${APP_ENV:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      # Keep the public origin here for the current server; override CORS_ORIGINS
+      # in production when the domain or IP changes.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://146.19.212.132:3000}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-60}
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-petora_session}
       AUTH_RATE_LIMIT_ATTEMPTS: ${AUTH_RATE_LIMIT_ATTEMPTS:-20}

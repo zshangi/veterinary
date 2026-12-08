@@ -13,6 +13,7 @@ class UserRole(str, enum.Enum):
     pet_shop_manager = "pet_shop_manager"
     veterinarian = "veterinarian"
     customer = "customer"
+    dog_walker = "dog_walker"
 
 
 class AccountStatus(str, enum.Enum):

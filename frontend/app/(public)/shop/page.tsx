@@ -1,1 +1,4 @@
-export default function ShopPage(){return <div className="dashboard-main"><div className="container"><div className="placeholder-card"><h1>فروشگاه</h1><p>کاتالوگ و سفارش‌ها در فاز تجارت الکترونیک اضافه می‌شوند.</p></div></div></div>}
+'use client';
+import { useEffect, useState } from 'react';
+import { apiFetch, ShopData } from '@/lib/api';
+export default function ShopPage() { const [data, setData] = useState<ShopData | null>(null); useEffect(() => { apiFetch<ShopData>('/shop').then(setData); }, []); return <main className="dashboard-main"><div className="container"><div className="shop-hero"><span className="badge">فروشگاه پپیتوس</span><h1>محصولات مورد نیاز پت شما</h1><p>محصولات را بر اساس طبقه‌بندی پیدا کنید.</p></div>{!data ? <p>در حال بارگذاری…</p> : <div className="shop-grid">{data.products.map((p) => <article className="placeholder-card shop-card" key={p.id}><small>{p.category_name}</small><h2>{p.name}</h2><p>{p.description || 'توضیحی ثبت نشده است.'}</p><strong>{Number(p.price).toLocaleString('fa-IR')} تومان</strong></article>)}{!data.products.length && <div className="placeholder-card"><h2>هنوز محصولی ثبت نشده است</h2></div>}</div>}</div></main>; }
