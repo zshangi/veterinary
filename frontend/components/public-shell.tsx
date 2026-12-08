@@ -1,0 +1,61 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/components/auth-provider';
+import { AuthForm } from '@/components/auth-form';
+
+type Role = 'admin' | 'pet_shop_manager' | 'veterinarian' | 'customer';
+function dashboardPath(role: Role) { return role === 'pet_shop_manager' ? '/dashboard/pet-shop' : `/dashboard/${role}`; }
+function profilePath(role: Role) { if (role === 'customer') return '/dashboard/customer/profile'; if (role === 'veterinarian') return '/dashboard/veterinarian/profile'; return dashboardPath(role); }
+function initials(email: string) { return email.trim().charAt(0).toUpperCase() || '؟'; }
+
+function Icon({ name }: { name: 'home' | 'shop' | 'triage' | 'vet' | 'menu' | 'close' | 'login' | 'register' | 'user' | 'calendar' | 'pets' | 'settings' }) {
+  const paths: Record<string, string> = { home: 'M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', shop: 'M4 9h16l-1 11H5L4 9Zm3-3a5 5 0 0 1 10 0', triage: 'M12 5v14M5 12h14', vet: 'M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Zm0 5v5m-3 0h6', menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6 6 18', login: 'M10 17l5-5-5-5m5 5H3m10-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5', register: 'M12 5v14M5 12h14', user: 'M20 21a8 8 0 0 0-16 0m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8', calendar: 'M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2Zm3-2v4m8-4v4M3 10h18', pets: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z', settings: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm0-12v2m0 13v2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M1 12h2m18 0h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' };
+  return <svg className="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+
+function drawerLinks(role: Role | null) {
+  if (role === 'admin') return [['داشبورد مدیریت', '/dashboard/admin', 'settings'], ['مدیریت دامپزشکان', '/dashboard/admin/veterinarians', 'vet'], ['تنظیمات', '/dashboard/admin', 'settings']] as const;
+  if (role === 'veterinarian') return [['داشبورد دامپزشک', '/dashboard/veterinarian', 'vet'], ['پروفایل من', '/dashboard/veterinarian/profile', 'user'], ['نوبت‌های من', '/dashboard/veterinarian/appointments', 'calendar'], ['برنامه کاری', '/dashboard/veterinarian/availability', 'calendar'], ['گفت‌وگوها', '/dashboard/veterinarian/appointments', 'triage']] as const;
+  if (role === 'customer') return [['داشبورد من', '/dashboard/customer', 'home'], ['حیوانات من', '/dashboard/customer/pets', 'pets'], ['نوبت‌های من', '/dashboard/customer/appointments', 'calendar'], ['پروفایل من', '/dashboard/customer/profile', 'user']] as const;
+  if (role === 'pet_shop_manager') return [['داشبورد فروشگاه', '/dashboard/pet-shop', 'shop'], ['تنظیمات فروشگاه', '/dashboard/pet-shop', 'settings']] as const;
+  return [['خانه', '/', 'home'], ['ویزیت آنلاین', '/online-visit', 'calendar'], ['دامپزشکان', '/veterinarians', 'vet'], ['فروشگاه', '/shop', 'shop'], ['تریاژ', '/triage', 'triage'], ['مجله', '/blog', 'calendar']] as const;
+}
+
+export function PublicHeader() {
+  const router = useRouter();
+  const { user, profileImageUrl, loading, logout } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [authSheet, setAuthSheet] = useState<'login' | 'register' | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const links = drawerLinks(user?.role || null);
+
+  useEffect(() => {
+    function close(event: KeyboardEvent) { if (event.key === 'Escape') { setDrawerOpen(false); setAccountOpen(false); setAuthSheet(null); } }
+    document.addEventListener('keydown', close); return () => document.removeEventListener('keydown', close);
+  }, []);
+  useEffect(() => { document.body.classList.toggle('drawer-open', drawerOpen || accountOpen || Boolean(authSheet)); return () => document.body.classList.remove('drawer-open'); }, [drawerOpen, accountOpen, authSheet]);
+  async function handleLogout() { setLoggingOut(true); try { await logout(); } finally { setLoggingOut(false); setAccountOpen(false); setDrawerOpen(false); router.replace('/'); } }
+
+  const accountContent = user && <><span className="header-account-email" dir="ltr">{user.email}</span><Link href={dashboardPath(user.role)} onClick={() => setAccountOpen(false)}>داشبورد</Link><Link href={profilePath(user.role)} onClick={() => setAccountOpen(false)}>پروفایل من</Link><button className="header-menu-logout" type="button" onClick={handleLogout} disabled={loggingOut}>خروج</button></>;
+  return <>
+    <header className="site-header"><div className="container header-inner">
+      {user ? <button className="header-menu header-mobile-account" type="button" onClick={() => setAccountOpen((open) => !open)} aria-label="حساب کاربری" aria-expanded={accountOpen}><span>{initials(user.email)}</span></button> : <button className="header-menu" type="button" onClick={() => setDrawerOpen(true)} aria-label="باز کردن منوی ناوبری"><Icon name="menu" /></button>}
+      <Link className="logo" href="/"><Image src="/logo.png" alt="پتورا" width={126} height={49} priority /></Link>
+      <nav className="desktop-nav"><Link className="online-visit-nav" href="/online-visit">ویزیت آنلاین</Link><Link href="/shop">فروشگاه</Link><Link href="/triage">تریاژ</Link><Link href="/veterinarians">دامپزشکان</Link><Link href="/blog">مجله</Link></nav>
+      <div className="header-actions">{loading ? <span className="header-auth-placeholder" aria-hidden="true" /> : user ? <div className="header-account" ref={accountRef}><button className="header-avatar" type="button" onClick={() => setAccountOpen((open) => !open)} aria-label="حساب کاربری" aria-expanded={accountOpen}>{profileImageUrl ? <span className="header-avatar-photo" style={{ backgroundImage: `url("${profileImageUrl}")` }} /> : <span>{initials(user.email)}</span>}</button>{accountOpen && <div className="header-account-menu">{accountContent}</div>}</div> : <><button type="button" className="mobile-auth-icon" onClick={() => setAuthSheet('login')} aria-label="ورود"><Icon name="login" /><span>ورود</span></button><button type="button" className="mobile-auth-icon" onClick={() => setAuthSheet('register')} aria-label="ثبت‌نام"><Icon name="register" /><span>ثبت‌نام</span></button><button type="button" className="desktop-auth-link auth-sheet-trigger" onClick={() => setAuthSheet('login')}>ورود</button><button type="button" className="desktop-auth-link header-register auth-sheet-trigger" onClick={() => setAuthSheet('register')}>ثبت‌نام</button></>}</div>
+    </div></header>
+    <div className={drawerOpen ? 'drawer-backdrop open' : 'drawer-backdrop'} onClick={() => setDrawerOpen(false)} />
+    <aside className={drawerOpen ? 'mobile-drawer open' : 'mobile-drawer'} aria-hidden={!drawerOpen}><div className="drawer-top"><div className="drawer-user">{user ? <><span className="drawer-avatar"><Icon name="user" /></span><span><b>{user.email}</b><small>{user.role === 'veterinarian' ? 'دامپزشک' : user.role === 'customer' ? 'مشتری' : user.role === 'admin' ? 'مدیر' : 'مدیر فروشگاه'}</small></span></> : <><span className="drawer-avatar"><Icon name="user" /></span><span><b>به پتورا خوش آمدید</b><small>ناوبری عمومی</small></span></>}</div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="بستن منو"><Icon name="close" /></button></div><nav className="drawer-nav">{links.map(([label, href, icon]) => <Link href={href} key={href + label} onClick={() => setDrawerOpen(false)}><Icon name={icon} /><span>{label}</span></Link>)}{user && <button type="button" className="drawer-logout" onClick={handleLogout}><Icon name="close" /><span>خروج</span></button>}</nav></aside>
+    {user && <><div className={accountOpen ? 'account-sheet-backdrop open' : 'account-sheet-backdrop'} onClick={() => setAccountOpen(false)} /><aside className={accountOpen ? 'account-sheet open' : 'account-sheet'} aria-hidden={!accountOpen}><div className="sheet-handle" /><div className="account-sheet-heading"><span className="drawer-avatar"><Icon name="user" /></span><strong>حساب کاربری</strong><button type="button" onClick={() => setAccountOpen(false)} aria-label="بستن"><Icon name="close" /></button></div><div className="account-sheet-menu"><span className="header-account-email" dir="ltr">{user.email}</span>{links.map(([label, href, icon]) => <Link href={href} key={`account-${href}-${label}`} onClick={() => setAccountOpen(false)}><Icon name={icon} /><span>{label === 'پروفایل من' ? 'ویرایش پروفایل' : label}</span></Link>)}<button type="button" className="header-menu-logout" onClick={handleLogout} disabled={loggingOut}><Icon name="close" /><span>خروج</span></button></div></aside></>}
+    {authSheet && <><div className="auth-sheet-backdrop open" onClick={() => setAuthSheet(null)} /><aside className="auth-sheet open" aria-label={authSheet === 'login' ? 'ورود به حساب' : 'ثبت‌نام'}><div className="sheet-handle" /><button className="sheet-close" type="button" onClick={() => setAuthSheet(null)} aria-label="بستن"><Icon name="close" /></button><span className="badge">حساب پتورا</span><h2>{authSheet === 'login' ? 'ورود به پتورا' : 'ثبت‌نام'}</h2><p>{authSheet === 'login' ? 'برای دسترسی به داشبورد خود وارد شوید.' : 'حساب خود را در پتورا بسازید.'}</p><AuthForm mode={authSheet} /></aside></>}
+  </>;
+}
+
+export function BottomNav() { return <nav className="bottom-nav" aria-label="ناوبری اصلی"><Link className="active" href="/"><Icon name="home" /><span>خانه</span></Link><Link href="/online-visit"><Icon name="calendar" /><span>ویزیت</span></Link><Link href="/triage"><Icon name="triage" /><span>تریاژ</span></Link><Link href="/veterinarians"><Icon name="vet" /><span>دامپزشکان</span></Link></nav>; }
+export function PublicShell({ children }: { children: React.ReactNode }) { return <><PublicHeader />{children}<BottomNav /><footer className="site-footer"><div className="container">پتورا؛ همراه مطمئن شما و حیوان خانگی‌تان</div></footer></>; }

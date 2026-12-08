@@ -1,0 +1,1 @@
+export default function ShopPage(){return <div className="dashboard-main"><div className="container"><div className="placeholder-card"><h1>فروشگاه</h1><p>کاتالوگ و سفارش‌ها در فاز تجارت الکترونیک اضافه می‌شوند.</p></div></div></div>}

@@ -1,0 +1,109 @@
+.ui-input,
+.ui-select-trigger,
+.ui-button,
+.ui-date-trigger {
+  height: 30px;
+  min-height: 30px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 10px;
+}
+.ui-date-input{position:relative;width:100%}.ui-date-trigger{display:flex;width:100%;align-items:center;justify-content:space-between;border:1px solid #dfe5e8;background:#fff;color:#3d4c53;cursor:pointer;text-align:right}.ui-date-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:31;width:280px;padding:10px;border:1px solid #e1eaed;border-radius:10px;background:#fff;box-shadow:0 12px 28px rgba(35,47,57,.15)}.ui-date-toolbar{display:flex;align-items:center;justify-content:space-between;color:#4e626a}.ui-date-toolbar button{width:26px;height:26px;border:0;border-radius:6px;background:#eaf4f8;color:#398da9;cursor:pointer}.ui-date-toolbar strong{font-size:12px}.ui-date-weekdays,.ui-date-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.ui-date-weekdays{margin:10px 0 5px;color:#8b9aa0;font-size:10px}.ui-date-days button,.ui-date-days span{min-height:27px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:11px;cursor:pointer}.ui-date-days button:hover,.ui-date-days button.selected{background:#eaf4f8;color:#398da9}.ui-date-days span{cursor:default}
+.ui-input {
+  width: 100%;
+  border: 1px solid #dfe5e8;
+  background: #fff;
+  color: #3d4c53;
+  outline: 0;
+}
+.ui-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #5aa5c822;
+}
+.ui-select {
+  position: relative;
+  width: 100%;
+}
+.ui-select-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #dfe5e8;
+  background: #fff;
+  color: #3d4c53;
+  cursor: pointer;
+  text-align: right;
+}
+.ui-select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ui-select-chevron {
+  color: #7b929b;
+  font-size: 15px;
+  line-height: 1;
+  transform: translateY(-2px);
+}
+.ui-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid #e1eaed;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(35, 47, 57, 0.15);
+}
+.ui-select-option {
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #55666d;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: right;
+  padding: 0 9px;
+}
+.ui-select-option:hover,
+.ui-select-option.selected {
+  background: #eaf4f8;
+  color: #398da9;
+}
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ui-button-primary {
+  background: var(--orange);
+  color: #fff;
+}
+.ui-button-secondary {
+  border-color: #dfe5e8;
+  background: #fff;
+  color: #66777d;
+}
+.ui-button-danger {
+  background: transparent;
+  color: #b42318;
+}
+.ui-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.availability-row .ui-select-menu {
+  min-width: 100%;
+}

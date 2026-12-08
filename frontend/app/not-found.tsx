@@ -1,0 +1,1 @@
+export default function NotFound(){return <main className="dashboard-main"><div className="container"><div className="placeholder-card"><h1>صفحه پیدا نشد</h1><p>آدرس واردشده وجود ندارد.</p></div></div></main>}

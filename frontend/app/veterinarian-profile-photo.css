@@ -1,0 +1,2 @@
+.vet-profile-photo-row{display:flex;align-items:center;gap:16px;margin-top:14px}.vet-profile-photo{width:104px;height:104px;display:grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--peach);color:var(--orange);font-size:42px}.vet-profile-photo-empty{border:2px dashed #ffd2b2}.veterinarian-page .vet-profile-photo-row .customer-secondary{white-space:nowrap}
+@media(max-width:700px){.vet-profile-photo-row{align-items:flex-start;flex-direction:column}.veterinarian-page .vet-profile-photo-row .customer-secondary{width:100%;text-align:center}}
