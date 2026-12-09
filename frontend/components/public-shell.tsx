@@ -30,6 +30,7 @@ function Icon({
   name:
     | "home"
     | "shop"
+    | "cart"
     | "triage"
     | "vet"
     | "menu"
@@ -44,6 +45,7 @@ function Icon({
   const paths: Record<string, string> = {
     home: "M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
     shop: "M4 9h16l-1 11H5L4 9Zm3-3a5 5 0 0 1 10 0",
+    cart: "M3 4h2l2.2 11.5a2 2 0 0 0 2 1.5h7.6a2 2 0 0 0 2-1.6L20 8H6M10 21a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm8 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z",
     triage: "M12 5v14M5 12h14",
     vet: "M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Zm0 5v5m-3 0h6",
     menu: "M4 6h16M4 12h16M4 18h16",
@@ -75,9 +77,7 @@ function Icon({
 function drawerLinks(role: Role | null) {
   if (role === "admin")
     return [
-      ["داشبورد مدیریت", "/dashboard/admin", "settings"],
-      ["مدیریت دامپزشکان", "/dashboard/admin/veterinarians", "vet"],
-      ["تنظیمات", "/dashboard/admin", "settings"],
+      ["مدیریت کاربران", "/dashboard/admin", "settings"],
     ] as const;
   if (role === "veterinarian")
     return [
@@ -188,16 +188,7 @@ export function PublicHeader() {
             >
               <span>{initials(user.email)}</span>
             </button>
-          ) : (
-            <button
-              className="header-menu"
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="باز کردن منوی ناوبری"
-            >
-              <Icon name="menu" />
-            </button>
-          )}
+          ) : null}
           <Link className="logo" href="/">
             <Image
               src="/logo.png"
@@ -216,6 +207,9 @@ export function PublicHeader() {
             <Link href="/blog">مجله</Link>
           </nav>
           <div className="header-actions">
+            <Link className="shop-cart-header" href="/shop/cart" aria-label="سبد خرید">
+              <Icon name="cart" />
+            </Link>
             {loading ? (
               <span className="header-auth-placeholder" aria-hidden="true" />
             ) : user ? (
@@ -249,16 +243,6 @@ export function PublicHeader() {
                   aria-label="ورود"
                 >
                   <Icon name="login" />
-                  <span>ورود</span>
-                </button>
-                <button
-                  type="button"
-                  className="mobile-auth-icon"
-                  onClick={() => setAuthSheet("register")}
-                  aria-label="ثبت‌نام"
-                >
-                  <Icon name="register" />
-                  <span>ثبت‌نام</span>
                 </button>
                 <button
                   type="button"
@@ -434,6 +418,14 @@ export function PublicHeader() {
                 : "حساب خود را در پپیتوس بسازید."}
             </p>
             <AuthForm mode={authSheet} />
+            {authSheet === "login" && (
+              <p className="auth-sheet-register-prompt">
+                هنوز ثبت‌نام نکرده‌اید؟{" "}
+                <button type="button" onClick={() => setAuthSheet("register")}>
+                  ثبت‌نام کنید
+                </button>
+              </p>
+            )}
           </aside>
         </>
       )}

@@ -41,7 +41,7 @@ from app.models.triage import (
     TriageSeverity,
     TriageSymptom,
 )
-from app.models.marketplace import CustomerAddress, DogWalkerProfile, DogWalkerAvailability, DogWalkerBooking, ProductCategory, Product, MarketplaceVerificationStatus
+from app.models.marketplace import CartItem, CustomerAddress, DogWalkerProfile, DogWalkerAvailability, DogWalkerBooking, MarketplaceVerificationStatus, Product, ProductCategory, ProductImage, ShopOrder, ShopOrderItem
 
 __all__ = [
     "AccountStatus",
@@ -88,5 +88,5 @@ __all__ = [
     "TriageSessionSymptom",
     "TriageSeverity",
     "TriageSymptom",
-    "CustomerAddress", "DogWalkerProfile", "DogWalkerAvailability", "DogWalkerBooking", "ProductCategory", "Product", "MarketplaceVerificationStatus",
+    "CustomerAddress", "DogWalkerProfile", "DogWalkerAvailability", "DogWalkerBooking", "ProductCategory", "Product", "ProductImage", "CartItem", "ShopOrder", "ShopOrderItem", "MarketplaceVerificationStatus",
 ]

@@ -4,8 +4,16 @@ import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch, AuthUser } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
+import { SelectOption } from '@/components/ui-controls';
 
 type Mode = 'login' | 'register';
+
+const roleOptions = [
+  { value: 'customer', label: 'مشتری' },
+  { value: 'veterinarian', label: 'دامپزشک' },
+  { value: 'dog_walker', label: 'داگ واکر' },
+  { value: 'pet_shop_manager', label: 'متصدی فروشگاه' },
+];
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
@@ -34,11 +42,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return <form className="auth-form" onSubmit={submit} noValidate>
+    {mode === 'register' && <><label htmlFor="role">نوع حساب</label><SelectOption aria-label="نوع حساب" value={role} options={roleOptions} onChange={(value) => setRole(value as typeof role)} /></>}
     <label htmlFor="email">ایمیل</label>
     <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" dir="ltr" />
     <label htmlFor="password">رمز عبور</label>
     <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} dir="ltr" />
-    {mode === 'register' && <><label htmlFor="role">نوع حساب</label><select id="role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="customer">مشتری</option><option value="veterinarian">دامپزشک</option><option value="dog_walker">dog walker</option><option value="pet_shop_manager">متصدی فروشگاه</option></select></>}
     {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="form-success" role="status">{message}</p>}
     <button className="primary-button" type="submit" disabled={loading}>{loading ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود' : 'ثبت‌نام'}</button>
   </form>;

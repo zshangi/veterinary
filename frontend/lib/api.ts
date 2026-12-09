@@ -120,8 +120,13 @@ export type TriageResult = { id: number; overall_severity: TriageSeverity | null
 export type TriageSession = { id: number; user_id: number; pet_id: number; content_version_id: number; status: 'draft' | 'in_progress' | 'completed' | 'abandoned'; started_at: string | null; completed_at: string | null; additional_notes: string | null; symptoms: TriageSymptom[]; answers: TriageSessionAnswer[]; result: TriageResult | null };
 
 export type AuthUser = { id: number; email: string; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'dog_walker' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
+export type AdminUser = AuthUser & { created_at: string };
+export type AdminUserPage = { items: AdminUser[]; total: number; offset: number; limit: number };
 export type ShopCategory = { id: number; name: string; parent_id: number | null };
-export type ShopProduct = { id: number; name: string; price: string | number; description: string | null; category_id: number; category_name: string; is_active: boolean };
+export type ShopProduct = { id: number; name: string; price: string | number; description: string | null; category_id: number; category_name: string; stock_quantity: number; is_active: boolean; is_available: boolean; images: string[] };
 export type ShopData = { categories: ShopCategory[]; products: ShopProduct[] };
+export type ShopCartItem = { id: number; product_id: number; quantity: number; line_total: string | number; product: ShopProduct };
+export type ShopCart = { items: ShopCartItem[]; total_amount: string | number };
+export type ShopOrder = { id: number; status: string; total_amount: string | number; shipping_address: string; created_at: string };
 export type CustomerAddress = { id: number; label: string; address: string; postal_code: string | null };
 export type DogWalker = { id: number; full_name: string; phone_number: string | null; biography: string | null; service_area: string | null; customer_count: number };

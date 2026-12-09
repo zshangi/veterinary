@@ -9,6 +9,8 @@ import "./veterinarian-profile-photo.css";
 import "./reference-ui.css";
 import "./triage-styles.css";
 import "./ui-controls.css";
+import "./shop.css";
+import "./admin.css";
 import { AuthProvider } from "@/components/auth-provider";
 import type { Metadata } from "next";
 
