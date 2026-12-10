@@ -78,6 +78,7 @@ function drawerLinks(role: Role | null) {
   if (role === "admin")
     return [
       ["مدیریت کاربران", "/dashboard/admin", "settings"],
+      ["مدیریت دامپزشکان", "/dashboard/admin/veterinarians", "vet"],
     ] as const;
   if (role === "veterinarian")
     return [
@@ -178,17 +179,30 @@ export function PublicHeader() {
     <>
       <header className="site-header">
         <div className="container header-inner">
-          {user ? (
-            <button
-              className="header-menu header-mobile-account"
-              type="button"
-              onClick={() => setAccountOpen((open) => !open)}
-              aria-label="حساب کاربری"
-              aria-expanded={accountOpen}
-            >
-              <span>{initials(user.email)}</span>
-            </button>
-          ) : null}
+          <div className="mobile-header-auth">
+            {loading ? (
+              <span className="mobile-header-auth-placeholder" aria-hidden="true" />
+            ) : user ? (
+              <button
+                className="header-mobile-account"
+                type="button"
+                onClick={() => setAccountOpen((open) => !open)}
+                aria-label="حساب کاربری"
+                aria-expanded={accountOpen}
+              >
+                <span>{initials(user.email)}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="mobile-auth-icon"
+                onClick={() => setAuthSheet("login")}
+                aria-label="ورود"
+              >
+                <Icon name="login" />
+              </button>
+            )}
+          </div>
           <Link className="logo" href="/">
             <Image
               src="/logo.png"
@@ -236,14 +250,6 @@ export function PublicHeader() {
               </div>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="mobile-auth-icon"
-                  onClick={() => setAuthSheet("login")}
-                  aria-label="ورود"
-                >
-                  <Icon name="login" />
-                </button>
                 <button
                   type="button"
                   className="desktop-auth-link auth-sheet-trigger"

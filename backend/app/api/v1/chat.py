@@ -222,6 +222,20 @@ def _expire_session(db: Session, appointment: Appointment) -> bool:
     return False
 
 
+def _activate_due_session(db: Session, appointment: Appointment, session: ConsultationSession) -> bool:
+    """Start a scheduled consultation as soon as its booked time arrives."""
+    if session.status is not ConsultationSessionStatus.scheduled:
+        return False
+    scheduled_start = _as_utc(appointment.start_at)
+    if scheduled_start > _now_utc():
+        return False
+    session.status = ConsultationSessionStatus.active
+    session.started_at = scheduled_start
+    session.expires_at = scheduled_start + timedelta(minutes=30)
+    db.commit()
+    return True
+
+
 def _session_response(session: ConsultationSession) -> ConsultationSessionResponse:
     return ConsultationSessionResponse(
         appointment_id=session.appointment_id,
@@ -317,9 +331,12 @@ def get_conversation(appointment_id: int, user: User = Depends(require_active_us
 
 
 @router.get("/{appointment_id}/chat/session", response_model=ConsultationSessionResponse)
-def get_consultation_session(appointment_id: int, user: User = Depends(require_active_user), db: Session = Depends(get_db)) -> ConsultationSessionResponse:
+async def get_consultation_session(appointment_id: int, user: User = Depends(require_active_user), db: Session = Depends(get_db)) -> ConsultationSessionResponse:
     appointment = _appointment_for_participant(db, appointment_id, user)
+    conversation = _conversation(db, appointment)
     session = _session(db, appointment)
+    if _activate_due_session(db, appointment, session):
+        await manager.broadcast(conversation.id, {"type": "consultation_started", "session": _session_response(session).model_dump(mode="json")})
     if _expire_session(db, appointment):
         session = _session(db, appointment, create=False)
     return _session_response(session)
@@ -332,6 +349,8 @@ async def start_consultation_session(appointment_id: int, user: User = Depends(r
     session = db.scalar(select(ConsultationSession).where(ConsultationSession.appointment_id == appointment.id).with_for_update()) or _session(db, appointment)
     if session.status is ConsultationSessionStatus.ended:
         raise HTTPException(status_code=409, detail="جلسه مشاوره قبلاً به پایان رسیده است")
+    if _activate_due_session(db, appointment, session):
+        await manager.broadcast(conversation.id, {"type": "consultation_started", "session": _session_response(session).model_dump(mode="json")})
     if session.status is ConsultationSessionStatus.scheduled:
         now = _now_utc()
         session.status = ConsultationSessionStatus.active
@@ -482,6 +501,8 @@ async def chat_websocket(websocket: WebSocket, appointment_id: int, db: Session 
         return
     await manager.connect(conversation.id, websocket)
     session = _session(db, appointment)
+    if _activate_due_session(db, appointment, session):
+        await manager.broadcast(conversation.id, {"type": "consultation_started", "session": _session_response(session).model_dump(mode="json")})
     if _expire_session(db, appointment):
         session = _session(db, appointment, create=False)
     await websocket.send_json({"type": "session_state", "session": _session_response(session).model_dump(mode="json")})

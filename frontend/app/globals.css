@@ -1111,8 +1111,10 @@ select {
   color: #4f9ab0;
 }
 .drawer-logout {
-  margin-top: 12px;
-  color: #b44e45;
+  margin-top: 0;
+  color: #20252b;
+  width: 100%;
+  justify-content: flex-start;
 }
 .drawer-nav .ui-icon {
   width: 19px;

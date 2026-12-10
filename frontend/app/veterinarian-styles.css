@@ -9,3 +9,8 @@
 .public-vet-list{display:grid;gap:16px;max-width:820px;margin:0 auto}.public-vet-list .public-vet-card{grid-template-columns:auto 1fr}.public-vet-load-more{min-height:42px;padding:18px;text-align:center;color:var(--muted);font-size:13px}
 .public-vet-directory .container{max-width:1120px}.public-vet-toolbar{grid-template-columns:minmax(0,1fr) minmax(280px,.8fr) auto;align-items:end}.public-vet-toolbar .persian-date-picker{margin-top:0}.public-vet-toolbar .primary-button{height:48px;white-space:nowrap}.public-vet-list{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.public-vet-load-more{grid-column:1/-1}
 @media(max-width:700px){.public-vet-toolbar{grid-template-columns:1fr}.public-vet-list{grid-template-columns:1fr}}
+
+/* Keep the admin veterinarian detail cards and action buttons visually separated. */
+.admin-actions{display:flex;flex-wrap:wrap;gap:10px}
+.admin-actions button{margin-top:0}
+.veterinarian-page .customer-content > .customer-panel{margin-top:16px}

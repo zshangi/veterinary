@@ -26,7 +26,7 @@
 .account-sheet-backdrop.open,.auth-sheet-backdrop.open{opacity:1;pointer-events:auto}
 .account-sheet,.auth-sheet{display:block;position:fixed;right:0;bottom:0;left:0;z-index:46;width:100%;height:50vh;min-height:320px;max-height:90vh;overflow:auto;padding:14px 20px 28px;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -14px 35px rgba(30,47,57,.18);transform:translateY(105%);transition:transform .25s ease}
 .account-sheet.open,.auth-sheet.open{transform:translateY(0)}
-.account-sheet-menu{display:grid;gap:3px;padding-top:12px}.account-sheet-menu a,.account-sheet-menu .header-menu-logout{display:flex;align-items:center;gap:10px;padding:12px;border:0;border-radius:12px;background:transparent;color:#56616e;text-align:right;font-size:13px;cursor:pointer}.account-sheet-menu a:hover,.account-sheet-menu .header-menu-logout:hover{background:var(--pale-blue);color:var(--blue)}.account-sheet-menu .ui-icon{width:19px;height:19px}.account-sheet-menu .header-menu-logout{color:#b42318}
+.account-sheet-menu{display:grid;gap:3px;padding-top:12px}.account-sheet-menu a,.account-sheet-menu .header-menu-logout{display:flex;align-items:center;gap:10px;padding:12px;border:0;border-radius:12px;background:transparent;color:#20252b;text-align:right;font-size:13px;cursor:pointer}.account-sheet-menu a:hover,.account-sheet-menu .header-menu-logout:hover{background:var(--pale-blue);color:var(--blue)}.account-sheet-menu .ui-icon{width:19px;height:19px}.account-sheet-menu .header-menu-logout{width:100%;justify-content:flex-start;color:#20252b}
 
 /* Shared form/action sizing and blue action color. */
 input,.ui-input,select,.ui-select-trigger,.ui-date-trigger,.ui-button,.ui-select-option,.primary-button,.customer-primary,.customer-secondary{height:30px;min-height:30px}
