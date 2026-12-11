@@ -39,6 +39,22 @@ function readStoredState(): StoredState {
   }
 }
 
+function isEmergencyQuestion(question: TriageQuestion) {
+  return /emergency|urgent|اورژانسی|اورژانس|فوری/i.test(
+    `${question.question_key} ${question.question_text_original}`,
+  );
+}
+
+function isEmergencyOption(question: TriageQuestion, optionId?: number | null) {
+  if (!optionId || !isEmergencyQuestion(question)) return false;
+  const option = question.options.find((item) => item.id === optionId);
+  return Boolean(
+    option && /yes|true|urgent|emergency|بله|اورژانسی|فوری/i.test(
+      `${option.option_key} ${option.value} ${option.label_original}`,
+    ),
+  );
+}
+
 export function TriageExperience({
   initialStep = "intro",
 }: {
@@ -57,7 +73,7 @@ export function TriageExperience({
   const [symptomCatalog, setSymptomCatalog] = useState<
     Record<number, TriageSymptom>
   >({});
-  const [symptomOffset, setSymptomOffset] = useState(0);
+  const [symptomLoadingMore, setSymptomLoadingMore] = useState(false);
   const [questions, setQuestions] = useState<TriageQuestion[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<number | null>(null);
@@ -68,6 +84,8 @@ export function TriageExperience({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
+  const [nearbyAddress, setNearbyAddress] = useState("");
+  const [nearbySearchOpen, setNearbySearchOpen] = useState(false);
 
   const selectedSymptoms = useMemo(() => {
     return stored.symptomIds.map((id) => symptomCatalog[id]).filter(Boolean);
@@ -81,16 +99,20 @@ export function TriageExperience({
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   }, [stored]);
 
-  async function loadSymptoms(search = query, offset = 0) {
+  async function loadSymptoms(search = query, offset = 0, append = false) {
     setLoading(true);
+    setSymptomLoadingMore(append);
     setError("");
     try {
       const path = search.trim()
-        ? `/triage/symptoms/search?q=${encodeURIComponent(search.trim())}&offset=${offset}&limit=100`
-        : `/triage/symptoms?offset=${offset}&limit=100`;
+        ? `/triage/symptoms/search?q=${encodeURIComponent(search.trim())}&offset=${offset}&limit=10`
+        : `/triage/symptoms?offset=${offset}&limit=10`;
       const page = await apiFetch<TriageSymptomPage>(path);
-      setSymptomPage(page);
-      setSymptomOffset(offset);
+      setSymptomPage((current) =>
+        append && current
+          ? { ...page, items: [...current.items, ...page.items] }
+          : page,
+      );
       setSymptomCatalog((current) => ({
         ...current,
         ...Object.fromEntries(page.items.map((item) => [item.id, item])),
@@ -103,6 +125,7 @@ export function TriageExperience({
       );
     } finally {
       setLoading(false);
+      setSymptomLoadingMore(false);
     }
   }
 
@@ -184,6 +207,9 @@ export function TriageExperience({
         { question_id: question.id, selected_option_id: optionId },
       ],
     }));
+    if (isEmergencyQuestion(question) && !isEmergencyOption(question, optionId)) {
+      setNearbySearchOpen(false);
+    }
   }
   function answerFor(questionId: number) {
     return stored.answers.find((answer) => answer.question_id === questionId);
@@ -443,7 +469,7 @@ export function TriageExperience({
                 جست‌وجو
               </button>
             </div>
-            {loading ? (
+            {loading && !symptomPage?.items.length ? (
               <div className="triage-loading">در حال بارگذاری علائم…</div>
             ) : symptomPage?.items.length ? (
               <>
@@ -464,41 +490,19 @@ export function TriageExperience({
                     </button>
                   ))}
                 </div>
-                {symptomPage.total > symptomPage.limit && (
-                  <div className="triage-pagination">
-                    <button
-                      type="button"
-                      disabled={symptomOffset === 0}
-                      onClick={() =>
-                        void loadSymptoms(
-                          query,
-                          Math.max(0, symptomOffset - symptomPage.limit),
-                        )
-                      }
-                    >
-                      قبلی
-                    </button>
+                {symptomPage.items.length < symptomPage.total && (
+                  <div className="triage-load-more">
                     <span>
-                      {symptomOffset + 1} تا{" "}
-                      {Math.min(
-                        symptomOffset + symptomPage.items.length,
-                        symptomPage.total,
-                      )}{" "}
-                      از {symptomPage.total}
+                      نمایش {symptomPage.items.length} از {symptomPage.total} علامت
                     </span>
                     <button
                       type="button"
-                      disabled={
-                        symptomOffset + symptomPage.limit >= symptomPage.total
-                      }
+                      disabled={symptomLoadingMore}
                       onClick={() =>
-                        void loadSymptoms(
-                          query,
-                          symptomOffset + symptomPage.limit,
-                        )
+                        void loadSymptoms(query, symptomPage.items.length, true)
                       }
                     >
-                      بعدی
+                      {symptomLoadingMore ? "در حال بارگذاری…" : "نمایش بیشتر"}
                     </button>
                   </div>
                 )}
@@ -592,6 +596,57 @@ export function TriageExperience({
                           }))
                         }
                       />
+                    )}
+                    {isEmergencyOption(
+                      question,
+                      answerFor(question.id)?.selected_option_id,
+                    ) && (
+                      <div className="triage-emergency-alert" role="alert">
+                        <strong>هشدار مهم</strong>
+                        <p>
+                          اگر حیوان خانگی شما در شرایط اورژانسی قرار دارد، تکمیل
+                          این فرم را به زمان دیگری موکول کرده و فوراً به
+                          نزدیک‌ترین کلینیک یا بیمارستان دامپزشکی مراجعه کنید.
+                        </p>
+                        <button
+                          type="button"
+                          className="triage-nearby-button"
+                          onClick={() => setNearbySearchOpen((current) => !current)}
+                        >
+                          دامپزشکی‌های اطراف
+                        </button>
+                        {nearbySearchOpen && (
+                          <div className="triage-nearby-search">
+                            <label htmlFor="nearby-vet-address">
+                              آدرس یا محله را وارد کنید
+                            </label>
+                            <div className="triage-nearby-search-row">
+                              <input
+                                id="nearby-vet-address"
+                                value={nearbyAddress}
+                                onChange={(event) =>
+                                  setNearbyAddress(event.target.value)
+                                }
+                                placeholder="مثلاً: تهران، نیاوران"
+                              />
+                              <button
+                                type="button"
+                                disabled={!nearbyAddress.trim()}
+                                onClick={() => {
+                                  const query = `دامپزشکی نزدیک ${nearbyAddress.trim()}`;
+                                  window.open(
+                                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }}
+                              >
+                                جست‌وجو
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </fieldset>
                 ))}

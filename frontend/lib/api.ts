@@ -30,7 +30,9 @@ function errorMessage(detail: unknown): string {
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (/^https?:\/\//i.test(path)) return path;
-  return `${API_BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
+  // API endpoints live under /api/v1, while uploaded media is mounted at /media.
+  const apiOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, '').replace(/\/$/, '');
+  return `${apiOrigin}/${path.replace(/^\//, '')}`;
 }
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;

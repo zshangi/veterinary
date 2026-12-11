@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { apiFetch, mediaUrl } from '@/lib/api';
+import { FormDateInput, SelectOption } from '@/components/ui-controls';
 
 type Pet = { id?: number; name: string; species: 'dog' | 'cat' | 'other'; breed?: string | null; sex?: 'male' | 'female' | 'unknown' | null; date_of_birth?: string | null; weight_kg?: number | null; photo_url?: string | null; notes?: string | null };
 const emptyPet: Pet = { name: '', species: 'dog', breed: '', sex: 'unknown', date_of_birth: '', weight_kg: null, photo_url: '', notes: '' };
@@ -19,10 +20,10 @@ export function PetForm({ petId }: { petId?: string }) {
   return <div className="customer-mobile-page"><div className="mobile-page-header"><button className="mobile-back" onClick={() => router.back()} aria-label="بازگشت">‹</button><h1>انتخاب حیوان خانگی</h1></div><div className="customer-content"><div className="pet-progress"><div className="pet-step active"><span className="pet-step-number">۱</span><span>پت</span></div><div className="pet-step"><span className="pet-step-number">۲</span><span>علائم</span></div><div className="pet-step"><span className="pet-step-number">۳</span><span>اورژانس</span></div></div><form className="customer-panel customer-form" onSubmit={save}><h1>{petId ? 'ویرایش پت' : 'مشخصات پت جدید'}</h1>
     <div className="pet-avatar-picker"><label className="pet-avatar-button" htmlFor="photo"><span className="pet-avatar-image">{petImage ? <Image src={petImage} alt={`تصویر ${pet.name || 'پت'}`} width={118} height={118} unoptimized /> : <span aria-hidden="true">🐾</span>}</span><span className="pet-avatar-add" aria-hidden="true">+</span><span className="sr-only">{petImage ? 'تغییر تصویر پت' : 'افزودن تصویر پت'}</span></label><p>{petImage ? 'برای تغییر تصویر روی عکس بزنید' : 'تصویر پت را اضافه کنید'}</p></div>
     <label htmlFor="pet-name">نام</label><input id="pet-name" value={pet.name} onChange={(event) => setPet({ ...pet, name: event.target.value })} required />
-    <label htmlFor="species">گونه</label><select id="species" value={pet.species} onChange={(event) => setPet({ ...pet, species: event.target.value as Pet['species'] })}><option value="dog">سگ</option><option value="cat">گربه</option><option value="other">سایر</option></select>
+    <label>گونه<SelectOption aria-label="گونه" value={pet.species} options={[{ value: 'dog', label: 'سگ' }, { value: 'cat', label: 'گربه' }, { value: 'other', label: 'سایر' }]} onChange={(value) => setPet({ ...pet, species: value as Pet['species'] })} /></label>
     <label htmlFor="breed">نژاد</label><input id="breed" value={pet.breed ?? ''} onChange={(event) => setPet({ ...pet, breed: event.target.value })} />
-    <label htmlFor="sex">جنسیت</label><select id="sex" value={pet.sex ?? 'unknown'} onChange={(event) => setPet({ ...pet, sex: event.target.value as Pet['sex'] })}><option value="unknown">نامشخص</option><option value="male">نر</option><option value="female">ماده</option></select>
-    <label htmlFor="birth-date">تاریخ تولد</label><input id="birth-date" type="date" value={pet.date_of_birth ?? ''} onChange={(event) => setPet({ ...pet, date_of_birth: event.target.value })} />
+    <label>جنسیت<SelectOption aria-label="جنسیت" value={pet.sex ?? 'unknown'} options={[{ value: 'unknown', label: 'نامشخص' }, { value: 'male', label: 'نر' }, { value: 'female', label: 'ماده' }]} onChange={(value) => setPet({ ...pet, sex: value as Pet['sex'] })} /></label>
+    <label>تاریخ تولد<FormDateInput aria-label="تاریخ تولد" value={pet.date_of_birth ?? ''} onChange={(value) => setPet({ ...pet, date_of_birth: value })} /></label>
     <label htmlFor="weight">وزن (کیلوگرم)</label><input id="weight" type="number" min="0.01" max="1000" step="0.01" value={pet.weight_kg ?? ''} onChange={(event) => setPet({ ...pet, weight_kg: event.target.value === '' ? null : Number(event.target.value) })} />
     <input className="sr-only" id="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectPhoto} />
     <label htmlFor="notes">یادداشت</label><textarea id="notes" value={pet.notes ?? ''} onChange={(event) => setPet({ ...pet, notes: event.target.value })} rows={4} />
