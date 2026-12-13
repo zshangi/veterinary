@@ -462,6 +462,53 @@ body {
   color: var(--text);
   font-family: Vazirmatn, Arial, sans-serif;
 }
+.app-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #fff;
+}
+.app-startup-loader { pointer-events: none; }
+.app-loading-logo-wrap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: clamp(138px, 22vw, 220px);
+  height: clamp(138px, 22vw, 220px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 12px 42px rgba(37, 61, 71, .08);
+  animation: pepitos-logo-pulse 1.65s ease-in-out infinite;
+}
+.app-loading-logo {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+.app-loading-orbit {
+  position: absolute;
+  width: clamp(164px, 26vw, 252px);
+  height: clamp(164px, 26vw, 252px);
+  border: 5px solid transparent;
+  border-top-color: var(--orange);
+  border-right-color: #ffb36e;
+  border-radius: 50%;
+  animation: pepitos-orbit-spin 1.05s linear infinite;
+}
+@keyframes pepitos-logo-pulse {
+  0%, 100% { transform: scale(.9); }
+  50% { transform: scale(1.08); }
+}
+@keyframes pepitos-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-logo-wrap, .app-loading-orbit { animation: none; }
+}
 button,
 a {
   font: inherit;

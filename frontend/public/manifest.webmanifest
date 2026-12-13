@@ -12,14 +12,14 @@
   "theme_color": "#ff7a00",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
+      "src": "/pepitos-icon.png",
+      "sizes": "683x684",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
+      "src": "/pepitos-icon.png",
+      "sizes": "683x684",
       "type": "image/png",
       "purpose": "any maskable"
     }

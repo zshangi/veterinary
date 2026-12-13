@@ -12,6 +12,7 @@ import "./ui-controls.css";
 import "./shop.css";
 import "./admin.css";
 import { AuthProvider } from "@/components/auth-provider";
+import { AppStartupLoader } from "@/components/app-startup-loader";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -20,10 +21,9 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/pepitos-icon.png", sizes: "683x684", type: "image/png" },
     ],
-    apple: "/icon-192.png",
+    apple: "/pepitos-icon.png",
   },
   appleWebApp: {
     capable: true,
@@ -37,7 +37,7 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl">
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider><AppStartupLoader />{children}</AuthProvider>
       </body>
     </html>
   );
