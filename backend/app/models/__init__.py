@@ -10,6 +10,10 @@ from app.models.veterinarian import (
     AvailabilityException,
     AvailabilityExceptionType,
     VeterinarianAvailability,
+    NutritionAvailability,
+    VeterinarianServiceRequest,
+    VeterinarianServiceStatus,
+    VeterinarianServiceType,
 )
 from app.models.chat import (
     ChatAttachment,
@@ -62,6 +66,10 @@ __all__ = [
     "AvailabilityException",
     "AvailabilityExceptionType",
     "VeterinarianAvailability",
+    "NutritionAvailability",
+    "VeterinarianServiceRequest",
+    "VeterinarianServiceStatus",
+    "VeterinarianServiceType",
     "Conversation",
     "ChatMessage",
     "ChatMessageType",

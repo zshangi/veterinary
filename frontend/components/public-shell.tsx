@@ -86,6 +86,7 @@ function drawerLinks(role: Role | null) {
       ["پروفایل من", "/dashboard/veterinarian/profile", "user"],
       ["نوبت‌های من", "/dashboard/veterinarian/appointments", "calendar"],
       ["برنامه کاری", "/dashboard/veterinarian/availability", "calendar"],
+      ["برنامه کاری مشاوره تغذیه", "/dashboard/veterinarian/nutrition-availability", "calendar"],
       ["گفت‌وگوها", "/dashboard/veterinarian/appointments", "triage"],
     ] as const;
   if (role === "dog_walker")
@@ -95,6 +96,7 @@ function drawerLinks(role: Role | null) {
       ["داشبورد من", "/dashboard/customer", "home"],
       ["حیوانات من", "/dashboard/customer/pets", "pets"],
       ["نوبت‌های من", "/dashboard/customer/appointments", "calendar"],
+      ["دریافت نوبت مشاور تغذیه", "/nutrition-consultation", "calendar"],
       ["پروفایل من", "/dashboard/customer/profile", "user"],
     ] as const;
   if (role === "pet_shop_manager")
@@ -105,6 +107,7 @@ function drawerLinks(role: Role | null) {
   return [
     ["خانه", "/", "home"],
     ["ویزیت آنلاین", "/online-visit", "calendar"],
+    ["مشاوره تغذیه", "/nutrition-consultation", "calendar"],
     ["فروشگاه", "/shop", "shop"],
     ["تریاژ", "/triage", "triage"],
     ["مجله", "/blog", "calendar"],
@@ -216,6 +219,7 @@ export function PublicHeader() {
             <Link className="online-visit-nav" href="/online-visit">
               ویزیت آنلاین
             </Link>
+            <Link href="/nutrition-consultation">مشاوره تغذیه</Link>
             <Link href="/shop">فروشگاه</Link>
             <Link href="/triage">تریاژ</Link>
             <Link href="/blog">مجله</Link>
@@ -450,6 +454,10 @@ export function BottomNav() {
         <Icon name="calendar" />
         <span>ویزیت</span>
       </Link>
+      <Link href="/nutrition-consultation">
+        <Icon name="calendar" />
+        <span>تغذیه</span>
+      </Link>
       <Link href="/triage">
         <Icon name="triage" />
         <span>تریاژ</span>
@@ -465,7 +473,11 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
       <BottomNav />
       <footer className="site-footer">
         <div className="container">
-          پپیتوس؛ همراه مطمئن شما و حیوان خانگی‌تان
+          <span>پپیتوس؛ همراه مطمئن شما و حیوان خانگی‌تان</span>
+          <nav className="footer-service-links" aria-label="خدمات پپیتوس">
+            <Link href="/online-visit">دریافت نوبت ویزیت آنلاین</Link>
+            <Link href="/nutrition-consultation">دریافت نوبت مشاور تغذیه</Link>
+          </nav>
         </div>
       </footer>
     </>

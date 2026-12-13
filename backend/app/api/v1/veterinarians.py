@@ -18,6 +18,9 @@ from app.models import (
     VeterinarianDocumentType,
     VeterinarianProfile,
     VeterinarianVerificationStatus,
+    VeterinarianServiceRequest,
+    VeterinarianServiceStatus,
+    VeterinarianServiceType,
 )
 from app.storage.local import LocalPrivateStorage
 from app.storage.service import get_private_storage
@@ -49,6 +52,7 @@ class VeterinarianProfilePayload(BaseModel):
     clinic_name: str | None = Field(default=None, max_length=200)
     clinic_address: str | None = Field(default=None, max_length=500)
     clinic_phone: str | None = Field(default=None, max_length=32)
+    requested_services: list[VeterinarianServiceType] = Field(default_factory=lambda: [VeterinarianServiceType.online_visit], max_length=2)
 
     @field_validator("specialties", "languages")
     @classmethod
@@ -81,6 +85,8 @@ class VeterinarianProfileResponse(BaseModel):
     reviewed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    requested_services: list[VeterinarianServiceType] = Field(default_factory=list)
+    service_statuses: dict[VeterinarianServiceType, VeterinarianServiceStatus] = Field(default_factory=dict)
 
     model_config = {"from_attributes": True}
 
@@ -131,8 +137,23 @@ def _mark_change_for_review(profile: VeterinarianProfile) -> None:
 
 def _profile_response(profile: VeterinarianProfile) -> VeterinarianProfileResponse:
     data = VeterinarianProfileResponse.model_validate(profile).model_dump()
+    data["requested_services"] = [item.service_type for item in profile.service_requests]
+    data["service_statuses"] = {item.service_type: item.status for item in profile.service_requests}
     data["profile_photo_url"] = "/veterinarians/me/profile/photo" if profile.profile_photo_key else None
     return VeterinarianProfileResponse(**data)
+
+
+def _save_service_requests(db: Session, profile: VeterinarianProfile, requested: list[VeterinarianServiceType]) -> None:
+    requested_set = set(requested)
+    existing = {item.service_type: item for item in profile.service_requests}
+    for service_type in requested_set:
+        item = existing.get(service_type)
+        if item is None:
+            db.add(VeterinarianServiceRequest(veterinarian_profile_id=profile.id, service_type=service_type, status=VeterinarianServiceStatus.requested))
+        elif item.status is VeterinarianServiceStatus.rejected:
+            item.status = VeterinarianServiceStatus.requested
+            item.rejection_reason = None
+            item.reviewed_at = None
 
 
 def _document_for_user(db: Session, document_id: int, user: User) -> VeterinarianDocument:
@@ -175,12 +196,20 @@ def update_my_profile(
     profile = db.scalar(select(VeterinarianProfile).where(VeterinarianProfile.user_id == user.id))
     if profile:
         _editable(profile)
-        for field, value in payload.model_dump().items():
+        values = payload.model_dump(exclude={"requested_services"})
+        profile_changed = any(getattr(profile, field) != value for field, value in values.items())
+        for field, value in values.items():
             setattr(profile, field, value)
-        _mark_change_for_review(profile)
+        _save_service_requests(db, profile, payload.requested_services)
+        # Changing which services are requested is reviewed per service. It must
+        # not unpublish an already approved base veterinarian profile.
+        if profile_changed:
+            _mark_change_for_review(profile)
     else:
-        profile = VeterinarianProfile(user_id=user.id, **payload.model_dump())
+        profile = VeterinarianProfile(user_id=user.id, **payload.model_dump(exclude={"requested_services"}))
         db.add(profile)
+        db.flush()
+        _save_service_requests(db, profile, payload.requested_services)
     db.commit()
     db.refresh(profile)
     return _profile_response(profile)

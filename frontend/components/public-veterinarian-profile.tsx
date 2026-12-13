@@ -75,23 +75,25 @@ export function PersianDatePicker({ value, onChange }: { value: string; onChange
 function BookingWidget({ vet, slug }: { vet: PublicVeterinarianDetail; slug: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const service = searchParams.get('service') === 'nutrition_consultation' ? 'nutrition_consultation' : 'online_visit';
   const initialDate = searchParams.get('date') || '';
   const initialSlot = searchParams.get('slot') || '';
   const [open, setOpen] = useState(Boolean(initialDate)); const [pets, setPets] = useState<Pet[]>([]); const [date, setDate] = useState(initialDate); const [slots, setSlots] = useState<PublicSlot[]>([]); const [petId, setPetId] = useState(''); const [slot, setSlot] = useState(initialSlot); const [message, setMessage] = useState(''); const [loading, setLoading] = useState(false);
   function begin() { setOpen(true); setMessage(''); }
-  useEffect(() => { if (!date) return; apiFetch<PublicSlot[]>(`/public/veterinarians/${encodeURIComponent(slug)}/availability?date=${date}`).then(setSlots).catch(() => setSlots([])); }, [date, slug]);
-  async function book() { setLoading(true); setMessage(''); try { if (!pets.length) setPets(await apiFetch<Pet[]>('/pets')); if (!petId) { setMessage('ابتدا حیوان خانگی خود را انتخاب کنید.'); return; } await apiFetch('/appointments', { method: 'POST', body: JSON.stringify({ veterinarian_slug: slug, pet_id: Number(petId), appointment_date: date, start_at: slot, consultation_type: 'مشاوره عمومی' }) }); router.push('/dashboard/customer/appointments'); } catch (reason) { if (reason instanceof ApiError && reason.status === 401) { router.push(`/login?next=${encodeURIComponent(`/veterinarians/${slug}?date=${date}&slot=${encodeURIComponent(slot)}`)}`); } else setMessage(reason instanceof Error ? reason.message : 'ثبت نوبت ناموفق بود'); } finally { setLoading(false); } }
+  useEffect(() => { if (!date) return; const path = service === 'nutrition_consultation' ? 'nutrition-availability' : 'availability'; apiFetch<PublicSlot[]>(`/public/veterinarians/${encodeURIComponent(slug)}/${path}?date=${date}`).then(setSlots).catch(() => setSlots([])); }, [date, slug, service]);
+  async function book() { setLoading(true); setMessage(''); try { if (!pets.length) setPets(await apiFetch<Pet[]>('/pets')); if (!petId) { setMessage('ابتدا حیوان خانگی خود را انتخاب کنید.'); return; } await apiFetch('/appointments', { method: 'POST', body: JSON.stringify({ veterinarian_slug: slug, pet_id: Number(petId), appointment_date: date, start_at: slot, consultation_type: service === 'nutrition_consultation' ? 'مشاوره تغذیه' : 'ویزیت آنلاین', service_type: service }) }); router.push('/dashboard/customer/appointments'); } catch (reason) { if (reason instanceof ApiError && reason.status === 401) { router.push(`/login?next=${encodeURIComponent(`/veterinarians/${slug}?service=${service}&date=${date}&slot=${encodeURIComponent(slot)}`)}`); } else setMessage(reason instanceof Error ? reason.message : 'ثبت نوبت ناموفق بود'); } finally { setLoading(false); } }
   return <section id="booking" className="customer-panel booking-note"><h2>رزرو نوبت</h2>{!open ? <><p>زمان‌های آزاد را بدون ورود ببینید؛ برای ثبت نهایی رزرو، وارد حساب شوید.</p><button className="primary-button" onClick={begin}>مشاهده زمان‌های آزاد</button></> : <div className="booking-form"><label>تاریخ<PersianDatePicker value={date} onChange={(nextDate) => { setDate(nextDate); setSlot(''); }} /></label>{date && <div className="slot-grid">{slots.length ? slots.map((item) => <button className={slot === item.start_at ? 'slot-button selected' : 'slot-button'} type="button" onClick={() => setSlot(item.start_at)} key={item.start_at}>{new Date(item.start_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}</button>) : <p>در این روز زمانی آزاد نیست.</p>}</div>} {pets.length > 0 && <label>حیوان خانگی<SelectOption aria-label="حیوان خانگی" value={petId} options={[{ value: '', label: 'انتخاب کنید' }, ...pets.map((pet) => ({ value: String(pet.id), label: pet.name }))]} onChange={setPetId} /></label>}<button className="primary-button" disabled={!slot || loading} onClick={book}>{loading ? 'در حال بررسی...' : 'ادامه و انتخاب پت'}</button>{message && <p className="customer-message">{message}</p>}{pets.length === 0 && message.includes('حیوان') && <Link className="primary-button" href="/dashboard/customer/pets/new">ثبت پت</Link>}</div>}</section>;
 }
 
 export function PublicVeterinarianProfile({ slug }: { slug: string }) {
   const [vet, setVet] = useState<PublicVeterinarianDetail | null>(null);
   const [error, setError] = useState('');
+  const service = useSearchParams().get('service') === 'nutrition_consultation' ? 'nutrition_consultation' : 'online_visit';
   useEffect(() => {
-    apiFetch<PublicVeterinarianDetail>(`/public/veterinarians/${encodeURIComponent(slug)}`)
+    apiFetch<PublicVeterinarianDetail>(`/public/veterinarians/${encodeURIComponent(slug)}?service=${service}`)
       .then(setVet)
       .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'پروفایل دامپزشک در دسترس نیست'));
-  }, [slug]);
+  }, [slug, service]);
 
   if (error) return <main className="dashboard-main"><div className="container"><div className="placeholder-card empty-state"><h1>پروفایل پیدا نشد</h1><p>{error}</p><Link className="primary-button" href="/veterinarians">بازگشت به فهرست</Link></div></div></main>;
   if (!vet) return <main className="dashboard-main"><div className="container"><div className="placeholder-card empty-state">در حال بارگذاری پروفایل...</div></div></main>;

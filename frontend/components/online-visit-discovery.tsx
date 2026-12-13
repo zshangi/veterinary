@@ -52,10 +52,12 @@ function VetCard({
   vet,
   date,
   time,
+  service,
 }: {
   vet: PublicAvailabilitySearchItem;
   date: string;
   time: string;
+  service: "online_visit" | "nutrition_consultation";
 }) {
   const slots = vet.matching_slots;
   return (
@@ -110,7 +112,7 @@ function VetCard({
       </div>
       <Link
         className="online-vet-action"
-        href={`/veterinarians/${vet.slug}${slots[0] ? `?date=${slots[0].start_at.slice(0, 10)}&slot=${encodeURIComponent(slots[0].start_at)}` : ""}`}
+        href={`/veterinarians/${vet.slug}?service=${service}${slots[0] ? `&date=${slots[0].start_at.slice(0, 10)}&slot=${encodeURIComponent(slots[0].start_at)}` : ""}`}
       >
         مشاهده زمان‌ها و رزرو <span>←</span>
       </Link>
@@ -118,7 +120,8 @@ function VetCard({
   );
 }
 
-export function OnlineVisitDiscovery() {
+export function OnlineVisitDiscovery({ service = "online_visit" }: { service?: "online_visit" | "nutrition_consultation" }) {
+  const nutrition = service === "nutrition_consultation";
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [applied, setApplied] = useState({ date: "", time: "" });
@@ -138,7 +141,7 @@ export function OnlineVisitDiscovery() {
     setLoading(true);
     setError("");
     apiFetch<PublicAvailabilitySearchPage>(
-      `/public/veterinarians/availability-search?${params}`,
+      `/public/veterinarians/availability-search?${params}&service=${service}`,
       { signal: controller.signal },
     )
       .then(setPage)
@@ -173,7 +176,7 @@ export function OnlineVisitDiscovery() {
       <section className="online-visit-hero">
         <div className="container">
           <div className="online-visit-intro">
-            <span className="eyebrow">ویزیت آنلاین پپیتوس</span>
+            <span className="eyebrow">{nutrition ? "مشاوره تغذیه پپیتوس" : "ویزیت آنلاین پپیتوس"}</span>
             <h1>
               زمان مناسب را پیدا کنید،
               <br />
@@ -244,7 +247,7 @@ export function OnlineVisitDiscovery() {
             <h2>
               {hasFilter
                 ? "دامپزشکان دارای زمان آزاد"
-                : "دامپزشکان آماده ویزیت"}
+                : nutrition ? "مشاوران تغذیه آماده خدمت" : "دامپزشکان آماده ویزیت"}
             </h2>
           </div>
           {page && <span className="result-count">{page.total} دامپزشک</span>}
@@ -296,6 +299,7 @@ export function OnlineVisitDiscovery() {
                   vet={vet}
                   date={applied.date}
                   time={applied.time}
+                  service={service}
                 />
               ))}
             </div>

@@ -802,6 +802,22 @@ a {
   color: var(--muted);
   font-size: 14px;
 }
+.site-footer .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.footer-service-links {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.footer-service-links a {
+  color: var(--blue);
+  font-weight: 700;
+}
 .bottom-nav {
   display: none;
 }
@@ -831,6 +847,8 @@ a {
   display: none;
 }
 @media (max-width: 700px) {
+  .site-footer .container { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .footer-service-links { flex-direction: column; gap: 8px; }
   .container {
     width: min(100% - 24px, 560px);
   }

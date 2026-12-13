@@ -60,7 +60,7 @@ class ConsultationSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    appointment: Mapped["Appointment"] = relationship()
+    appointment: Mapped["Appointment"] = relationship(back_populates="consultation_session")
     ended_by_user: Mapped[User | None] = relationship(foreign_keys=[ended_by])
 
 

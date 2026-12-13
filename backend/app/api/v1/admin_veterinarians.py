@@ -20,6 +20,9 @@ from app.models import (
     VeterinarianProfile,
     VeterinarianReview,
     VeterinarianVerificationStatus,
+    VeterinarianServiceRequest,
+    VeterinarianServiceStatus,
+    VeterinarianServiceType,
 )
 from app.storage.local import LocalPrivateStorage
 from app.storage.service import get_private_storage
@@ -51,6 +54,11 @@ class AdminVeterinarianDetailResponse(VeterinarianProfileResponse):
     user_email: str
     account_status: AccountStatus
     document_count: int
+
+
+class ServiceDecisionPayload(BaseModel):
+    status: VeterinarianServiceStatus
+    reason: str | None = Field(default=None, max_length=4000)
 
 
 class AdminReviewResponse(BaseModel):
@@ -103,12 +111,36 @@ def _admin_detail(profile: VeterinarianProfile, db: Session) -> AdminVeterinaria
     ) or 0
     data = VeterinarianProfileResponse.model_validate(profile).model_dump()
     data["profile_photo_url"] = f"/admin/veterinarians/{profile.id}/photo" if profile.profile_photo_key else None
+    data["requested_services"] = [item.service_type for item in profile.service_requests]
+    data["service_statuses"] = {item.service_type: item.status for item in profile.service_requests}
     return AdminVeterinarianDetailResponse(
         **data,
         user_email=user.email,
         account_status=user.account_status,
         document_count=count,
     )
+
+
+@router.patch("/{profile_id}/services/{service_type}", response_model=AdminVeterinarianDetailResponse)
+def decide_service(
+    profile_id: int,
+    service_type: VeterinarianServiceType,
+    payload: ServiceDecisionPayload,
+    admin: User = Depends(require_roles(UserRole.admin)),
+    db: Session = Depends(get_db),
+) -> AdminVeterinarianDetailResponse:
+    profile = _profile_or_404(db, profile_id)
+    request = db.scalar(select(VeterinarianServiceRequest).where(VeterinarianServiceRequest.veterinarian_profile_id == profile_id, VeterinarianServiceRequest.service_type == service_type))
+    if not request:
+        raise HTTPException(status_code=404, detail="درخواست این خدمت پیدا نشد")
+    if payload.status is VeterinarianServiceStatus.rejected and not (payload.reason and payload.reason.strip()):
+        raise HTTPException(status_code=422, detail="دلیل رد خدمت الزامی است")
+    request.status = payload.status
+    request.rejection_reason = payload.reason.strip() if payload.reason else None
+    request.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(profile)
+    return _admin_detail(profile, db)
 
 
 def _transition(

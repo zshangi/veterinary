@@ -59,6 +59,8 @@ export async function apiDownload(path: string): Promise<Blob> {
 }
 
 export type VeterinarianStatus = 'draft' | 'pending_review' | 'approved' | 'rejected' | 'suspended';
+export type VeterinarianServiceType = 'online_visit' | 'nutrition_consultation';
+export type VeterinarianServiceStatus = 'requested' | 'approved' | 'rejected';
 export type VeterinarianDocumentType = 'license' | 'degree' | 'certificate' | 'supporting';
 export type VeterinarianProfile = {
   id: number;
@@ -85,6 +87,8 @@ export type VeterinarianProfile = {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  requested_services: VeterinarianServiceType[];
+  service_statuses: Partial<Record<VeterinarianServiceType, VeterinarianServiceStatus>>;
 };
 export type VeterinarianApplication = { status: VeterinarianStatus; rejection_reason: string | null; submitted_at: string | null; reviewed_at: string | null };
 export type VeterinarianDocument = { id: number; document_type: VeterinarianDocumentType; original_filename: string; content_type: string; byte_size: number; checksum_sha256: string; created_at: string };
@@ -103,7 +107,7 @@ export type AvailabilityPeriod = { weekday: number; start_time: string; end_time
 export type Availability = { timezone: string; periods: AvailabilityPeriod[] };
 export type AvailabilityException = { id: number; date: string; start_time: string | null; end_time: string | null; exception_type: 'unavailable' | 'available'; reason: string | null; created_at: string };
 export type PublicSlot = { start_at: string; end_at: string };
-export type Appointment = { id: number; customer_id: number; veterinarian_profile_id: number; pet_id: number; appointment_date: string; start_at: string; end_at: string; consultation_type: string; status: 'pending' | 'confirmed' | 'rejected' | 'cancelled_by_customer' | 'cancelled_by_veterinarian' | 'completed' | 'no_show'; customer_note: string | null; veterinarian_note: string | null; cancellation_reason: string | null; veterinarian_name: string | null; pet_name: string | null; created_at: string; updated_at: string };
+export type Appointment = { id: number; customer_id: number; veterinarian_profile_id: number; pet_id: number; appointment_date: string; start_at: string; end_at: string; consultation_type: string; service_type: VeterinarianServiceType; status: 'pending' | 'confirmed' | 'rejected' | 'cancelled_by_customer' | 'cancelled_by_veterinarian' | 'completed' | 'no_show'; customer_note: string | null; veterinarian_note: string | null; cancellation_reason: string | null; veterinarian_name: string | null; pet_name: string | null; created_at: string; updated_at: string; chat_history_expires_at: string | null };
 export type AppointmentReminder = { appointment_id: number; title: string; starts_at: string; status: Appointment['status']; message: string };
 export type VetPerformanceRow = { appointment_id: number; veterinarian_name: string; appointment_date: string; start_at: string; end_at: string; status: Appointment['status']; duration_minutes: number | null };
 export type ChatAttachment = { id: number; original_filename: string; mime_type: string; file_size: number; attachment_type: 'voice' | 'audio' | 'image' | 'document' | 'file'; duration_seconds: number | null; download_url: string; created_at: string };

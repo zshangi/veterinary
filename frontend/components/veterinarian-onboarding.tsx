@@ -3,15 +3,15 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ApiError, apiDownload, apiFetch, VeterinarianApplication, VeterinarianDocument, VeterinarianDocumentType, VeterinarianProfile } from '@/lib/api';
+import { ApiError, apiDownload, apiFetch, VeterinarianApplication, VeterinarianDocument, VeterinarianDocumentType, VeterinarianProfile, VeterinarianServiceType } from '@/lib/api';
 import { documentTypeLabels, formatBytes, veterinarianStatusClasses, veterinarianStatusLabels } from '@/components/veterinarian-utils';
 
-type ProfileForm = Omit<VeterinarianProfile, 'id' | 'verification_status' | 'is_public' | 'public_slug' | 'profile_photo_url' | 'rejection_reason' | 'submitted_at' | 'reviewed_at' | 'created_at' | 'updated_at'>;
+type ProfileForm = Omit<VeterinarianProfile, 'id' | 'verification_status' | 'is_public' | 'public_slug' | 'profile_photo_url' | 'rejection_reason' | 'submitted_at' | 'reviewed_at' | 'created_at' | 'updated_at' | 'service_statuses'>;
 const specialtyOptions = [['small_animals', 'حیوانات کوچک'], ['surgery', 'جراحی'], ['dermatology', 'پوست و مو'], ['dentistry', 'دندان‌پزشکی'], ['internal_medicine', 'بیماری‌های داخلی'], ['exotic', 'حیوانات خاص']];
-const emptyForm: ProfileForm = { full_name: '', veterinary_degree: '', university: '', graduation_year: new Date().getFullYear(), experience_years: 0, license_number: '', license_issuing_authority: '', specialties: [], biography: '', languages: [], consultation_description: '', clinic_name: '', clinic_address: '', clinic_phone: '' };
+const emptyForm: ProfileForm = { full_name: '', veterinary_degree: '', university: '', graduation_year: new Date().getFullYear(), experience_years: 0, license_number: '', license_issuing_authority: '', specialties: [], biography: '', languages: [], consultation_description: '', clinic_name: '', clinic_address: '', clinic_phone: '', requested_services: ['online_visit'] };
 
 function formFromProfile(profile: VeterinarianProfile): ProfileForm {
-  const { id: _id, verification_status: _status, is_public: _public, public_slug: _slug, profile_photo_url: _photo, rejection_reason: _reason, submitted_at: _submitted, reviewed_at: _reviewed, created_at: _created, updated_at: _updated, ...form } = profile;
+  const { id: _id, verification_status: _status, is_public: _public, public_slug: _slug, profile_photo_url: _photo, rejection_reason: _reason, submitted_at: _submitted, reviewed_at: _reviewed, created_at: _created, updated_at: _updated, service_statuses: _serviceStatuses, ...form } = profile;
   return form;
 }
 
@@ -58,6 +58,7 @@ export function VeterinarianOnboarding() {
   function setField<K extends keyof ProfileForm>(field: K, value: ProfileForm[K]) { setForm((current) => ({ ...current, [field]: value })); }
   function setTextList(field: 'languages', value: string) { setField(field, value.split(',').map((item) => item.trim()).filter(Boolean)); }
   function toggleSpecialty(value: string) { setField('specialties', form.specialties.includes(value) ? form.specialties.filter((item) => item !== value) : [...form.specialties, value]); }
+  function toggleService(value: VeterinarianServiceType) { setField('requested_services', form.requested_services.includes(value) ? form.requested_services.filter((item) => item !== value) : [...form.requested_services, value]); }
 
   async function save(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setMessage('');
@@ -118,7 +119,7 @@ export function VeterinarianOnboarding() {
       <div className="vet-form-grid"><div><label htmlFor="vet-graduation">سال فارغ‌التحصیلی *</label><input id="vet-graduation" type="number" min="1900" max={new Date().getFullYear()} value={form.graduation_year} onChange={(event) => setField('graduation_year', Number(event.target.value))} required /></div><div><label htmlFor="vet-experience">سابقه کار (سال) *</label><input id="vet-experience" type="number" min="0" max="100" value={form.experience_years} onChange={(event) => setField('experience_years', Number(event.target.value))} required /></div></div>
       <label htmlFor="vet-license">شماره نظام دامپزشکی *</label><input id="vet-license" value={form.license_number} onChange={(event) => setField('license_number', event.target.value)} required dir="ltr" />
       <label htmlFor="vet-authority">مرجع صادرکننده مجوز *</label><input id="vet-authority" value={form.license_issuing_authority} onChange={(event) => setField('license_issuing_authority', event.target.value)} required />
-      <fieldset className="vet-specialties"><legend>تخصص‌ها *</legend><div className="vet-specialty-grid">{specialtyOptions.map(([value, label]) => <label key={value}><input type="checkbox" checked={form.specialties.includes(value)} onChange={() => toggleSpecialty(value)} />{label}</label>)}</div></fieldset>
+      <fieldset className="vet-specialties"><legend>خدمات قابل ارائه *</legend><div className="vet-specialty-grid"><label><input type="checkbox" checked={form.requested_services.includes('online_visit')} onChange={() => toggleService('online_visit')} />ویزیت آنلاین</label><label><input type="checkbox" checked={form.requested_services.includes('nutrition_consultation')} onChange={() => toggleService('nutrition_consultation')} />مشاوره تغذیه</label></div></fieldset><fieldset className="vet-specialties"><legend>تخصص‌ها *</legend><div className="vet-specialty-grid">{specialtyOptions.map(([value, label]) => <label key={value}><input type="checkbox" checked={form.specialties.includes(value)} onChange={() => toggleSpecialty(value)} />{label}</label>)}</div></fieldset>
       <label htmlFor="vet-bio">معرفی حرفه‌ای</label><textarea id="vet-bio" value={form.biography ?? ''} onChange={(event) => setField('biography', event.target.value)} rows={4} />
       <label htmlFor="vet-languages">زبان‌ها <small>(با ویرگول جدا کنید)</small></label><input id="vet-languages" value={form.languages.join(', ')} onChange={(event) => setTextList('languages', event.target.value)} />
       <label htmlFor="vet-consultation">توضیح خدمات مشاوره</label><textarea id="vet-consultation" value={form.consultation_description ?? ''} onChange={(event) => setField('consultation_description', event.target.value)} rows={3} />

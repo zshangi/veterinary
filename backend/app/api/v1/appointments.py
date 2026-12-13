@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -15,15 +15,21 @@ from app.models import (
     AvailabilityException,
     AvailabilityExceptionType,
     Conversation,
+    ConsultationEndReason,
     ConsultationSession,
+    ConsultationSessionStatus,
     Pet,
     User,
     UserRole,
     VeterinarianAvailability,
     VeterinarianProfile,
+    VeterinarianServiceRequest,
+    VeterinarianServiceStatus,
+    VeterinarianServiceType,
+    NutritionAvailability,
 )
 from app.services.appointments import ACTIVE_APPOINTMENT_STATUSES, available_slots, ensure_status_transition
-from app.services.veterinarian_eligibility import eligible_veterinarian_clause
+from app.services.veterinarian_eligibility import eligible_service_clause
 
 vet_router = APIRouter(prefix="/veterinarians/me", tags=["veterinarian appointments"])
 public_router = APIRouter(prefix="/public/veterinarians", tags=["public availability"])
@@ -105,6 +111,7 @@ class AppointmentCreate(BaseModel):
     start_at: datetime
     consultation_type: str = Field(min_length=1, max_length=120)
     customer_note: str | None = Field(default=None, max_length=2000)
+    service_type: VeterinarianServiceType = VeterinarianServiceType.online_visit
 
     @field_validator("start_at")
     @classmethod
@@ -129,6 +136,7 @@ class AppointmentResponse(BaseModel):
     start_at: datetime
     end_at: datetime
     consultation_type: str
+    service_type: VeterinarianServiceType
     status: AppointmentStatus
     customer_note: str | None
     veterinarian_note: str | None
@@ -137,6 +145,7 @@ class AppointmentResponse(BaseModel):
     pet_name: str | None = None
     created_at: datetime
     updated_at: datetime
+    chat_history_expires_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -167,10 +176,11 @@ def _appointment_response(appointment: Appointment) -> AppointmentResponse:
     return AppointmentResponse(
         **{key: getattr(appointment, key) for key in (
             "id", "customer_id", "veterinarian_profile_id", "pet_id", "appointment_date", "start_at", "end_at",
-            "consultation_type", "status", "customer_note", "veterinarian_note", "cancellation_reason", "created_at", "updated_at",
+            "consultation_type", "service_type", "status", "customer_note", "veterinarian_note", "cancellation_reason", "created_at", "updated_at",
         )},
         veterinarian_name=appointment.veterinarian_profile.full_name if appointment.veterinarian_profile else None,
         pet_name=appointment.pet.name if appointment.pet else None,
+        chat_history_expires_at=appointment.consultation_session.history_expires_at if appointment.consultation_session else None,
     )
 
 
@@ -204,6 +214,32 @@ def update_availability(payload: AvailabilityUpdate, user: User = Depends(requir
     return get_availability(user, db)
 
 
+@vet_router.get("/nutrition-availability", response_model=AvailabilityResponse)
+def get_nutrition_availability(user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
+    profile = _my_profile(db, user)
+    periods = db.scalars(select(NutritionAvailability).where(NutritionAvailability.veterinarian_profile_id == profile.id).order_by(NutritionAvailability.weekday, NutritionAvailability.start_time)).all()
+    return AvailabilityResponse(timezone=profile.timezone, periods=[AvailabilityPeriodPayload.model_validate(item, from_attributes=True) for item in periods])
+
+
+@vet_router.put("/nutrition-availability", response_model=AvailabilityResponse)
+def update_nutrition_availability(payload: AvailabilityUpdate, user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        ZoneInfo(payload.timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise HTTPException(status_code=422, detail="منطقه زمانی معتبر نیست") from exc
+    profile = _my_profile(db, user)
+    request = db.scalar(select(VeterinarianServiceRequest).where(VeterinarianServiceRequest.veterinarian_profile_id == profile.id, VeterinarianServiceRequest.service_type == VeterinarianServiceType.nutrition_consultation))
+    if not request:
+        raise HTTPException(status_code=403, detail="ابتدا مشاوره تغذیه را در پرونده خود درخواست کنید")
+    db.query(NutritionAvailability).filter(NutritionAvailability.veterinarian_profile_id == profile.id).delete(synchronize_session=False)
+    profile.timezone = payload.timezone
+    for period in payload.periods:
+        db.add(NutritionAvailability(veterinarian_profile_id=profile.id, **period.model_dump()))
+    db.commit()
+    return get_nutrition_availability(user, db)
+
+
 @vet_router.get("/availability/exceptions", response_model=list[ExceptionResponse])
 def list_exceptions(user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
     profile = _my_profile(db, user)
@@ -232,10 +268,19 @@ def delete_exception(exception_id: int, user: User = Depends(require_roles(UserR
 
 @public_router.get("/{slug}/availability", response_model=list[PublicSlot])
 def public_availability(slug: str, date: Annotated[date, Query(alias="date")], db: Session = Depends(get_db)):
-    profile = db.scalar(select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(eligible_veterinarian_clause(), VeterinarianProfile.public_slug == slug))
+    service = VeterinarianServiceType.online_visit
+    profile = db.scalar(select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(eligible_service_clause(service), VeterinarianProfile.public_slug == slug))
     if not profile:
         raise HTTPException(status_code=404, detail="دامپزشک پیدا نشد")
     return available_slots(db, profile, date)
+
+
+@public_router.get("/{slug}/nutrition-availability", response_model=list[PublicSlot])
+def public_nutrition_availability(slug: str, date: Annotated[date, Query(alias="date")], db: Session = Depends(get_db)):
+    profile = db.scalar(select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(eligible_service_clause(VeterinarianServiceType.nutrition_consultation), VeterinarianProfile.public_slug == slug))
+    if not profile:
+        raise HTTPException(status_code=404, detail="مشاور تغذیه پیدا نشد")
+    return available_slots(db, profile, date, NutritionAvailability)
 
 
 @customer_router.post("", response_model=AppointmentResponse, status_code=status.HTTP_201_CREATED)
@@ -243,7 +288,7 @@ def create_appointment(payload: AppointmentCreate, user: User = Depends(require_
     pet = db.scalar(select(Pet).where(Pet.id == payload.pet_id, Pet.owner_id == user.id))
     if not pet:
         raise HTTPException(status_code=404, detail="حیوان خانگی پیدا نشد")
-    profile_query = select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(eligible_veterinarian_clause()).with_for_update()
+    profile_query = select(VeterinarianProfile).join(User, User.id == VeterinarianProfile.user_id).where(eligible_service_clause(payload.service_type)).with_for_update()
     if payload.veterinarian_slug:
         profile_query = profile_query.where(VeterinarianProfile.public_slug == payload.veterinarian_slug)
     elif payload.veterinarian_profile_id:
@@ -253,12 +298,15 @@ def create_appointment(payload: AppointmentCreate, user: User = Depends(require_
     profile = db.scalar(profile_query)
     if not profile:
         raise HTTPException(status_code=404, detail="دامپزشک پیدا نشد")
+    service_request = db.scalar(select(VeterinarianServiceRequest).where(VeterinarianServiceRequest.veterinarian_profile_id == profile.id, VeterinarianServiceRequest.service_type == payload.service_type, VeterinarianServiceRequest.status == VeterinarianServiceStatus.approved))
+    if not service_request and payload.service_type is VeterinarianServiceType.nutrition_consultation:
+        raise HTTPException(status_code=403, detail="این خدمت هنوز برای دامپزشک فعال نشده است")
     requested_start = payload.start_at.astimezone(timezone.utc) if payload.start_at.tzinfo else payload.start_at.replace(tzinfo=timezone.utc)
-    slots = available_slots(db, profile, payload.appointment_date)
+    slots = available_slots(db, profile, payload.appointment_date, NutritionAvailability if payload.service_type is VeterinarianServiceType.nutrition_consultation else VeterinarianAvailability)
     selected_slot = next((slot for slot in slots if slot["start_at"] == requested_start), None)
     if not selected_slot:
         raise HTTPException(status_code=409, detail="این زمان دیگر در دسترس نیست")
-    appointment = Appointment(customer_id=user.id, veterinarian_profile_id=profile.id, pet_id=pet.id, appointment_date=payload.appointment_date, start_at=requested_start, end_at=selected_slot["end_at"], consultation_type=payload.consultation_type.strip(), customer_note=payload.customer_note)
+    appointment = Appointment(customer_id=user.id, veterinarian_profile_id=profile.id, pet_id=pet.id, appointment_date=payload.appointment_date, start_at=requested_start, end_at=selected_slot["end_at"], consultation_type=payload.consultation_type.strip(), service_type=payload.service_type, customer_note=payload.customer_note)
     db.add(appointment)
     db.flush()
     db.add(Conversation(appointment_id=appointment.id))
@@ -336,6 +384,13 @@ def update_vet_appointment(appointment_id: int, payload: AppointmentStatusUpdate
     if payload.status in {AppointmentStatus.cancelled_by_veterinarian, AppointmentStatus.rejected} and not (payload.cancellation_reason or payload.veterinarian_note):
         raise HTTPException(status_code=422, detail="دلیل این تغییر وضعیت الزامی است")
     item.status = payload.status
+    if payload.status is AppointmentStatus.completed and item.consultation_session and item.consultation_session.status is not ConsultationSessionStatus.ended:
+        ended_at = datetime.now(timezone.utc)
+        item.consultation_session.status = ConsultationSessionStatus.ended
+        item.consultation_session.ended_at = ended_at
+        item.consultation_session.ended_by = user.id
+        item.consultation_session.end_reason = ConsultationEndReason.veterinarian_ended
+        item.consultation_session.history_expires_at = ended_at + timedelta(hours=48)
     item.veterinarian_note = payload.veterinarian_note
     item.cancellation_reason = payload.cancellation_reason
     db.commit()

@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -11,6 +11,7 @@ from app.models import (
     AvailabilityException,
     AvailabilityExceptionType,
     VeterinarianAvailability,
+    NutritionAvailability,
     VeterinarianProfile,
 )
 
@@ -32,15 +33,15 @@ def utc_from_local(local_date: date, local_time: time, zone: ZoneInfo) -> dateti
     return datetime.combine(local_date, local_time, tzinfo=zone).astimezone(timezone.utc)
 
 
-def _periods_for_date(db: Session, profile: VeterinarianProfile, requested_date: date) -> list[tuple[time, time, int, time | None, time | None]]:
+def _periods_for_date(db: Session, profile: VeterinarianProfile, requested_date: date, availability_model=VeterinarianAvailability) -> list[tuple[time, time, int, time | None, time | None]]:
     periods = [
         (period.start_time, period.end_time, period.slot_duration_minutes, period.break_start_time, period.break_end_time)
         for period in db.scalars(
-            select(VeterinarianAvailability).where(
-                VeterinarianAvailability.veterinarian_profile_id == profile.id,
+            select(availability_model).where(
+                availability_model.veterinarian_profile_id == profile.id,
                 # The UI week is Persian: Saturday=0, Sunday=1, ... Friday=6.
-                VeterinarianAvailability.weekday == (requested_date.weekday() + 2) % 7,
-                VeterinarianAvailability.is_active.is_(True),
+                availability_model.weekday == (requested_date.weekday() + 2) % 7,
+                or_(availability_model.is_active.is_(True), availability_model.is_active.is_(None)),
             )
         ).all()
     ]
@@ -72,11 +73,11 @@ def _periods_for_date(db: Session, profile: VeterinarianProfile, requested_date:
     return periods
 
 
-def available_slots(db: Session, profile: VeterinarianProfile, requested_date: date) -> list[dict[str, datetime]]:
+def available_slots(db: Session, profile: VeterinarianProfile, requested_date: date, availability_model=VeterinarianAvailability) -> list[dict[str, datetime]]:
     if requested_date < datetime.now(veterinarian_zone(profile)).date():
         return []
     zone = veterinarian_zone(profile)
-    periods = _periods_for_date(db, profile, requested_date)
+    periods = _periods_for_date(db, profile, requested_date, availability_model)
     appointments = list(
         db.scalars(
             select(Appointment).where(

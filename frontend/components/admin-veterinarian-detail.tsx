@@ -2,13 +2,24 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { apiDownload, apiFetch, AdminVeterinarianDetail as AdminVeterinarianDetailData, VeterinarianDocument, VeterinarianReview, VetPerformanceRow } from '@/lib/api';
+import { apiDownload, apiFetch, AdminVeterinarianDetail as AdminVeterinarianDetailData, VeterinarianDocument, VeterinarianReview, VetPerformanceRow, VeterinarianServiceType, VeterinarianServiceStatus } from '@/lib/api';
 import { documentTypeLabels, formatBytes, veterinarianStatusClasses, veterinarianStatusLabels } from '@/components/veterinarian-utils';
 
 function Performance({ profileId }: { profileId: string }) {
   const [rows, setRows] = useState<VetPerformanceRow[]>([]);
   useEffect(() => { apiFetch<VetPerformanceRow[]>(`/admin/veterinarians/${profileId}/performance`).then(setRows).catch(() => undefined); }, [profileId]);
   return <section className="customer-panel"><div className="section-heading"><h2>ارزیابی عملکرد نوبت‌ها</h2><span className="muted-text">{rows.length} نوبت</span></div>{rows.slice(0, 20).map((row) => <p key={row.appointment_id}>{new Date(row.appointment_date).toLocaleDateString('fa-IR')} · {new Date(row.start_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })} تا {new Date(row.end_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })} · {row.status}{row.duration_minutes !== null ? ` · ${row.duration_minutes} دقیقه` : ''}</p>)}</section>;
+}
+
+function ServiceRequests({ profileId, profile, onUpdate }: { profileId: string; profile: AdminVeterinarianDetailData; onUpdate: (value: AdminVeterinarianDetailData) => void }) {
+  const labels: Record<VeterinarianServiceType, string> = { online_visit: 'ویزیت آنلاین', nutrition_consultation: 'مشاوره تغذیه' };
+  const statuses: Record<VeterinarianServiceStatus, string> = { requested: 'در انتظار بررسی', approved: 'تأیید شده', rejected: 'رد شده' };
+  async function decide(service: VeterinarianServiceType, status: VeterinarianServiceStatus) {
+    const reason = status === 'rejected' ? window.prompt('دلیل رد خدمت')?.trim() : undefined;
+    if (status === 'rejected' && !reason) return;
+    try { onUpdate(await apiFetch<AdminVeterinarianDetailData>(`/admin/veterinarians/${profileId}/services/${service}`, { method: 'PATCH', body: JSON.stringify({ status, reason }) })); } catch { /* parent handles the main profile flow */ }
+  }
+  return <section className="customer-panel"><h2>خدمات درخواستی</h2>{(['online_visit', 'nutrition_consultation'] as VeterinarianServiceType[]).map((service) => { const status = profile.service_statuses[service]; return <div className="admin-actions" key={service}><span>{labels[service]}: {status ? statuses[status] : 'درخواستی ثبت نشده'}</span>{status === 'requested' && <><button className="customer-primary" onClick={() => void decide(service, 'approved')}>تأیید</button><button className="customer-secondary danger-button" onClick={() => void decide(service, 'rejected')}>رد</button></>}</div>; })}</section>;
 }
 
 export function AdminVeterinarianDetail({ profileId }: { profileId: string }) {
@@ -70,6 +81,7 @@ export function AdminVeterinarianDetail({ profileId }: { profileId: string }) {
     <section className="customer-panel"><h2>اطلاعات حرفه‌ای</h2><div className="vet-readonly-grid"><strong>مدرک</strong><span>{profile.veterinary_degree}</span><strong>دانشگاه</strong><span>{profile.university}</span><strong>فارغ‌التحصیلی</strong><span>{profile.graduation_year}</span><strong>سابقه</strong><span>{profile.experience_years} سال</span><strong>مجوز</strong><span>{profile.license_number} — {profile.license_issuing_authority}</span><strong>تخصص‌ها</strong><span>{profile.specialties.join('، ')}</span><strong>معرفی</strong><span>{profile.biography || 'ثبت نشده'}</span><strong>کلینیک</strong><span>{profile.clinic_name || 'ثبت نشده'}</span><strong>تماس</strong><span>{profile.clinic_phone || 'ثبت نشده'}</span></div></section>
     <section className="customer-panel"><h2>تصویر پروفایل</h2>{photoUrl ? <div className="vet-profile-photo" style={{ backgroundImage: `url("${photoUrl}")`, backgroundPosition: 'center', backgroundSize: 'cover' }} role="img" aria-label={`تصویر ${profile.full_name}`} /> : <p className="muted-text">تصویری برای این دامپزشک ثبت نشده است.</p>}</section>
     <section className="customer-panel vet-documents"><div className="section-heading"><h2>مدارک ({documents.length})</h2><span className="muted-text">دسترسی خصوصی مدیر</span></div>{documents.length === 0 ? <p className="muted-text">مدرکی ثبت نشده است.</p> : <ul className="vet-document-list">{documents.map((document) => <li key={document.id}><div><strong>{documentTypeLabels[document.document_type]}</strong><span>{document.original_filename} · {formatBytes(document.byte_size)}</span></div><button className="text-button" onClick={() => preview(document)}>مشاهده سند</button></li>)}</ul>}</section>
+    <ServiceRequests profileId={profileId} profile={profile} onUpdate={setProfile} />
     <Performance profileId={profileId} />
     <section className="customer-panel"><h2>تاریخچه بررسی</h2>{reviews.length === 0 ? <p className="muted-text">هنوز تصمیمی ثبت نشده است.</p> : <ul className="review-history">{reviews.map((review) => <li key={review.id}><div><strong>{veterinarianStatusLabels[review.from_status]} ← {veterinarianStatusLabels[review.to_status]}</strong><span>{review.reviewer_email || 'مدیر حذف‌شده'} · {new Date(review.created_at).toLocaleString('fa-IR')}</span></div>{review.reason && <p>{review.reason}</p>}</li>)}</ul>}</section>
   </div></main>;
