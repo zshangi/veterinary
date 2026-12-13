@@ -141,6 +141,28 @@ class AppointmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AppointmentReminder(BaseModel):
+    appointment_id: int
+    title: str
+    starts_at: datetime
+    status: AppointmentStatus
+    message: str
+
+
+def _reminder(item: Appointment, *, veterinarian: bool) -> AppointmentReminder:
+    status_text = {
+        AppointmentStatus.pending: "در انتظار بررسی دامپزشک",
+        AppointmentStatus.confirmed: "تأیید شده",
+        AppointmentStatus.rejected: "رد شده",
+        AppointmentStatus.cancelled_by_customer: "توسط مشتری لغو شده",
+        AppointmentStatus.cancelled_by_veterinarian: "توسط دامپزشک لغو شده",
+        AppointmentStatus.completed: "انجام شده",
+        AppointmentStatus.no_show: "عدم مراجعه",
+    }[item.status]
+    name = item.pet.name if veterinarian and item.pet else item.veterinarian_profile.full_name if item.veterinarian_profile else "نوبت آنلاین"
+    return AppointmentReminder(appointment_id=item.id, title=name, starts_at=item.start_at, status=item.status, message=status_text)
+
+
 def _appointment_response(appointment: Appointment) -> AppointmentResponse:
     return AppointmentResponse(
         **{key: getattr(appointment, key) for key in (
@@ -255,6 +277,12 @@ def list_customer_appointments(user: User = Depends(require_roles(UserRole.custo
     return [_appointment_response(item) for item in _customer_appointments(db, user)]
 
 
+@customer_router.get("/reminders", response_model=list[AppointmentReminder])
+def customer_reminders(user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
+    items = _customer_appointments(db, user)
+    return [_reminder(item, veterinarian=False) for item in items[:20]]
+
+
 @customer_router.get("/me/{appointment_id}", response_model=AppointmentResponse)
 def get_customer_appointment(appointment_id: int, user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
     item = db.scalar(select(Appointment).where(Appointment.id == appointment_id, Appointment.customer_id == user.id))
@@ -278,6 +306,13 @@ def cancel_customer_appointment(appointment_id: int, user: User = Depends(requir
 def list_vet_appointments(user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
     profile = _my_profile(db, user)
     return [_appointment_response(item) for item in db.scalars(select(Appointment).where(Appointment.veterinarian_profile_id == profile.id).order_by(Appointment.start_at.desc())).all()]
+
+
+@vet_router.get("/reminders", response_model=list[AppointmentReminder])
+def veterinarian_reminders(user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
+    profile = _my_profile(db, user)
+    items = db.scalars(select(Appointment).where(Appointment.veterinarian_profile_id == profile.id).order_by(Appointment.start_at.desc()).limit(20)).all()
+    return [_reminder(item, veterinarian=True) for item in items]
 
 
 @vet_router.get("/appointments/{appointment_id}", response_model=AppointmentResponse)

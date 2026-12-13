@@ -104,10 +104,12 @@ export type Availability = { timezone: string; periods: AvailabilityPeriod[] };
 export type AvailabilityException = { id: number; date: string; start_time: string | null; end_time: string | null; exception_type: 'unavailable' | 'available'; reason: string | null; created_at: string };
 export type PublicSlot = { start_at: string; end_at: string };
 export type Appointment = { id: number; customer_id: number; veterinarian_profile_id: number; pet_id: number; appointment_date: string; start_at: string; end_at: string; consultation_type: string; status: 'pending' | 'confirmed' | 'rejected' | 'cancelled_by_customer' | 'cancelled_by_veterinarian' | 'completed' | 'no_show'; customer_note: string | null; veterinarian_note: string | null; cancellation_reason: string | null; veterinarian_name: string | null; pet_name: string | null; created_at: string; updated_at: string };
+export type AppointmentReminder = { appointment_id: number; title: string; starts_at: string; status: Appointment['status']; message: string };
+export type VetPerformanceRow = { appointment_id: number; veterinarian_name: string; appointment_date: string; start_at: string; end_at: string; status: Appointment['status']; duration_minutes: number | null };
 export type ChatAttachment = { id: number; original_filename: string; mime_type: string; file_size: number; attachment_type: 'voice' | 'audio' | 'image' | 'document' | 'file'; duration_seconds: number | null; download_url: string; created_at: string };
 export type ChatMessage = { id: number; conversation_id: number; sender_user_id: number; message_type: 'text' | 'voice' | 'audio' | 'image' | 'document' | 'file'; text: string | null; created_at: string; read_at: string | null; attachments: ChatAttachment[] };
 export type ChatConversation = { appointment_id: number; conversation_id: number; veterinarian_name: string; veterinarian_photo_url: string | null; customer_label: string };
-export type ConsultationSession = { appointment_id: number; status: 'scheduled' | 'active' | 'ended'; started_at: string | null; expires_at: string | null; ended_at: string | null; ended_by: number | null; end_reason: 'customer_ended' | 'veterinarian_ended' | 'time_expired' | null; server_now: string };
+export type ConsultationSession = { appointment_id: number; status: 'scheduled' | 'active' | 'ended'; started_at: string | null; expires_at: string | null; ended_at: string | null; history_expires_at: string | null; ended_by: number | null; end_reason: 'customer_ended' | 'veterinarian_ended' | 'time_expired' | null; server_now: string };
 
 export type TriageSeverity = 'green' | 'yellow' | 'red';
 export type TriageGuidanceAvailability = 'provided' | 'intentionally_not_applicable' | 'missing_review';

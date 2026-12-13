@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     private_upload_dir: str = "./private_uploads"
     chat_max_image_bytes: int = 5 * 1024 * 1024
     chat_max_voice_bytes: int = 15 * 1024 * 1024
-    chat_max_document_bytes: int = 10 * 1024 * 1024
+    chat_max_document_bytes: int = 5 * 1024 * 1024
     triage_allow_draft_preview: bool = False
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

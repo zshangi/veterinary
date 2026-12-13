@@ -54,7 +54,7 @@ SIGNATURES = {
          (b"RIFF", "image/webp", "webp")),
         MAX_IMAGE_BYTES,
     ),
-    ChatAttachmentType.document: (((b"%PDF-", "application/pdf", "pdf"), (b"\xd0\xcf\x11\xe0", "application/msword", "doc"), (b"PK\x03\x04", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx")), MAX_DOCUMENT_BYTES),
+    ChatAttachmentType.document: (((b"%PDF-", "application/pdf", "pdf"),), MAX_DOCUMENT_BYTES),
 }
 
 
@@ -112,6 +112,7 @@ class ConsultationSessionResponse(BaseModel):
     started_at: datetime | None
     expires_at: datetime | None
     ended_at: datetime | None
+    history_expires_at: datetime | None
     ended_by: int | None
     end_reason: ConsultationEndReason | None
     server_now: datetime
@@ -217,6 +218,8 @@ def _expire_session(db: Session, appointment: Appointment) -> bool:
         session.ended_at = _now_utc()
         session.ended_by = None
         session.end_reason = ConsultationEndReason.time_expired
+        session.history_expires_at = session.ended_at + timedelta(hours=48)
+        appointment.status = AppointmentStatus.completed
         db.commit()
         return True
     return False
@@ -243,6 +246,7 @@ def _session_response(session: ConsultationSession) -> ConsultationSessionRespon
         started_at=session.started_at,
         expires_at=session.expires_at,
         ended_at=session.ended_at,
+        history_expires_at=session.history_expires_at,
         ended_by=session.ended_by,
         end_reason=session.end_reason,
         server_now=_now_utc(),
@@ -314,6 +318,18 @@ async def _broadcast(message: ChatMessage) -> None:
     await manager.broadcast(message.conversation_id, _event(message))
 
 
+def _purge_expired_history(db: Session, conversation: Conversation, storage: LocalPrivateStorage) -> None:
+    """Remove chat content and private blobs after the 48-hour retention window."""
+    session = db.scalar(select(ConsultationSession).where(ConsultationSession.appointment_id == conversation.appointment_id))
+    if not session or not session.history_expires_at or _as_utc(session.history_expires_at) > _now_utc():
+        return
+    attachments = db.scalars(select(ChatAttachment).where(ChatAttachment.conversation_id == conversation.id)).all()
+    for attachment in attachments:
+        storage.delete(attachment.storage_key)
+    db.query(ChatMessage).filter(ChatMessage.conversation_id == conversation.id).delete(synchronize_session=False)
+    db.commit()
+
+
 @router.get("/{appointment_id}/chat", response_model=ConversationResponse)
 def get_conversation(appointment_id: int, user: User = Depends(require_active_user), db: Session = Depends(get_db)) -> ConversationResponse:
     appointment = _appointment_for_participant(db, appointment_id, user)
@@ -363,6 +379,8 @@ async def start_consultation_session(appointment_id: int, user: User = Depends(r
 
 @router.post("/{appointment_id}/chat/session/end", response_model=ConsultationSessionResponse)
 async def end_consultation_session(appointment_id: int, payload: EndConsultationPayload | None = None, user: User = Depends(require_active_user), db: Session = Depends(get_db)) -> ConsultationSessionResponse:
+    if user.role is not UserRole.veterinarian:
+        raise HTTPException(status_code=403, detail="فقط دامپزشک می‌تواند جلسه را پایان دهد")
     appointment = _appointment_for_participant(db, appointment_id, user)
     conversation = _conversation(db, appointment)
     session = db.scalar(select(ConsultationSession).where(ConsultationSession.appointment_id == appointment.id).with_for_update()) or _session(db, appointment)
@@ -371,12 +389,16 @@ async def end_consultation_session(appointment_id: int, payload: EndConsultation
     if session.status is ConsultationSessionStatus.active and session.expires_at and _as_utc(session.expires_at) <= _now_utc():
         session.status = ConsultationSessionStatus.ended
         session.ended_at = _now_utc()
+        session.history_expires_at = session.ended_at + timedelta(hours=48)
         session.end_reason = ConsultationEndReason.time_expired
+        appointment.status = AppointmentStatus.completed
     elif session.status is not ConsultationSessionStatus.ended:
         session.status = ConsultationSessionStatus.ended
         session.ended_at = _now_utc()
+        session.history_expires_at = session.ended_at + timedelta(hours=48)
         session.ended_by = user.id
         session.end_reason = (payload.reason if payload and payload.reason in {ConsultationEndReason.customer_ended, ConsultationEndReason.veterinarian_ended} else ConsultationEndReason.veterinarian_ended if user.role is UserRole.veterinarian else ConsultationEndReason.customer_ended)
+        appointment.status = AppointmentStatus.completed
     db.commit()
     response = _session_response(session)
     await manager.broadcast(conversation.id, {"type": "consultation_ended", "session": response.model_dump(mode="json")})
@@ -384,9 +406,10 @@ async def end_consultation_session(appointment_id: int, payload: EndConsultation
 
 
 @router.get("/{appointment_id}/chat/messages", response_model=list[MessageResponse])
-def list_messages(appointment_id: int, user: User = Depends(require_active_user), db: Session = Depends(get_db)):
+def list_messages(appointment_id: int, user: User = Depends(require_active_user), db: Session = Depends(get_db), storage: LocalPrivateStorage = Depends(get_private_storage)):
     appointment = _appointment_for_participant(db, appointment_id, user)
     conversation = _conversation(db, appointment)
+    _purge_expired_history(db, conversation, storage)
     messages = db.scalars(
         select(ChatMessage)
         .where(ChatMessage.conversation_id == conversation.id)
@@ -421,6 +444,8 @@ async def upload_attachment(
     storage: LocalPrivateStorage = Depends(get_private_storage),
 ):
     appointment = _appointment_for_participant(db, appointment_id, user, for_write=True)
+    if attachment_type in {ChatAttachmentType.voice, ChatAttachmentType.audio} and user.role is not UserRole.veterinarian:
+        raise HTTPException(status_code=403, detail="فقط دامپزشک می‌تواند پیام صوتی ارسال کند")
     _assert_session_writable(db, appointment)
     storage_type = _storage_attachment_type(attachment_type)
     if storage_type is ChatAttachmentType.voice and duration_seconds is None:
@@ -467,6 +492,10 @@ def download_attachment(attachment_id: int, user: User = Depends(require_active_
     if not attachment:
         raise HTTPException(status_code=404, detail="فایل پیدا نشد")
     appointment = _appointment_for_participant(db, attachment.conversation.appointment_id, user)
+    _purge_expired_history(db, attachment.conversation, storage)
+    attachment = db.scalar(select(ChatAttachment).where(ChatAttachment.id == attachment_id))
+    if not attachment:
+        raise HTTPException(status_code=404, detail="فایل پیدا نشد")
     path = storage.path_for(attachment.storage_key)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="فایل پیدا نشد")
