@@ -1,9 +1,10 @@
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
+const useHttpsDevProxy = typeof window !== 'undefined' && window.location.protocol === 'https:' && /localhost:8000/i.test(configuredApiBaseUrl);
 
 // A production build can accidentally retain the local development default.
 // When the site is opened through a server IP/domain, keep API calls on that
 // same host so the browser does not try to call its own localhost.
-export const API_BASE_URL = typeof window !== 'undefined' &&
+export const API_BASE_URL = useHttpsDevProxy ? '/api/v1' : typeof window !== 'undefined' &&
   /https?:\/\/localhost(?::\d+)?/i.test(configuredApiBaseUrl) &&
   !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(window.location.hostname)
   ? `${window.location.protocol}//${window.location.hostname}:8000/api/v1`
@@ -126,6 +127,8 @@ export type TriageAnswer = { question_id: number; selected_option_id?: number | 
 export type TriageSessionAnswer = { question_id: number; selected_option_id: number | null; boolean_value: boolean | null; numeric_value: number | null; text_value: string | null };
 export type TriageResult = { id: number; overall_severity: TriageSeverity | null; calculation_rule_version: string | null; decision_status: 'pending_rules' | 'calculated' | 'unavailable'; action_type: string | null; symptoms: TriageSymptom[] };
 export type TriageSession = { id: number; user_id: number; pet_id: number; content_version_id: number; status: 'draft' | 'in_progress' | 'completed' | 'abandoned'; started_at: string | null; completed_at: string | null; additional_notes: string | null; symptoms: TriageSymptom[]; answers: TriageSessionAnswer[]; result: TriageResult | null };
+export type EmergencyIconName = 'siren' | 'alert-triangle' | 'heart-pulse' | 'ambulance' | 'biohazard' | 'stethoscope' | 'circle-help' | 'activity';
+export type EmergencyQuestion = { id: number; question: string; answer: string; icon: EmergencyIconName; is_published: boolean; display_order: number; created_at: string; updated_at: string };
 
 export type AuthUser = { id: number; email: string; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'dog_walker' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
 export type AdminUser = AuthUser & { created_at: string };

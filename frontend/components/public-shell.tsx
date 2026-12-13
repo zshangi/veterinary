@@ -79,6 +79,7 @@ function drawerLinks(role: Role | null) {
     return [
       ["مدیریت کاربران", "/dashboard/admin", "settings"],
       ["مدیریت دامپزشکان", "/dashboard/admin/veterinarians", "vet"],
+      ["مدیریت اورژانس", "/dashboard/admin/emergency", "triage"],
     ] as const;
   if (role === "veterinarian")
     return [
@@ -222,6 +223,7 @@ export function PublicHeader() {
             <Link href="/nutrition-consultation">مشاوره تغذیه</Link>
             <Link href="/shop">فروشگاه</Link>
             <Link href="/triage">تریاژ</Link>
+            <Link href="/emergency">اورژانس</Link>
             <Link href="/blog">مجله</Link>
           </nav>
           <div className="header-actions">
@@ -462,6 +464,10 @@ export function BottomNav() {
         <Icon name="triage" />
         <span>تریاژ</span>
       </Link>
+      <Link href="/emergency">
+        <Icon name="triage" />
+        <span>اورژانس</span>
+      </Link>
     </nav>
   );
 }
@@ -477,6 +483,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           <nav className="footer-service-links" aria-label="خدمات پپیتوس">
             <Link href="/online-visit">دریافت نوبت ویزیت آنلاین</Link>
             <Link href="/nutrition-consultation">دریافت نوبت مشاور تغذیه</Link>
+            <Link href="/emergency">راهنمای اورژانس</Link>
           </nav>
         </div>
       </footer>

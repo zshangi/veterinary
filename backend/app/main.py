@@ -20,6 +20,7 @@ from app.api.v1.veterinarians import router as veterinarian_router
 from app.api.v1.marketplace import shop as shop_router, walker as walker_router, customer as marketplace_customer_router, admin as marketplace_admin_router
 from app.api.v1.admin_users import router as admin_users_router
 from app.api.v1.admin_reports import router as admin_reports_router
+from app.api.v1.emergency import router as emergency_router
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -53,3 +54,4 @@ app.include_router(marketplace_customer_router, prefix="/api/v1")
 app.include_router(marketplace_admin_router, prefix="/api/v1")
 app.include_router(admin_users_router, prefix="/api/v1")
 app.include_router(admin_reports_router, prefix="/api/v1")
+app.include_router(emergency_router, prefix="/api/v1")
