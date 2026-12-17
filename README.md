@@ -11,7 +11,7 @@ Petora is a Persian, RTL, mobile-first pet-care platform foundation. Phase 0 pro
 
 ```bash
 cp .env.example .env
-docker compose -f infra/docker-compose.yml up --build
+docker compose up --build
 ```
 
 Open http://localhost:3000 and http://localhost:8000/docs. Backend health is at http://localhost:8000/api/v1/health and database health is at http://localhost:8000/api/v1/health/db.
@@ -21,7 +21,7 @@ Open http://localhost:3000 and http://localhost:8000/docs. Backend health is at 
 Run the initial migration explicitly:
 
 ```bash
-docker compose -f infra/docker-compose.yml exec backend alembic upgrade head
+docker compose exec backend alembic upgrade head
 ```
 
 PostgreSQL data is stored in the named `petora_postgres_data` volume. Normal restarts do not reset it. Do not use volume removal commands unless intentionally deleting local data.
@@ -40,7 +40,7 @@ See [docs/architecture-decision-record.md](docs/architecture-decision-record.md)
 
 Customer and veterinarian registration, login, logout, and current-user sessions are available through the FastAPI `/api/v1/auth` routes. Sessions use opaque HttpOnly cookies backed by hashed tokens in PostgreSQL. Veterinarian accounts are active immediately so they can complete onboarding; their professional application starts in `draft` and requires admin review. Admin and pet-shop-manager accounts cannot self-register. Authentication is not stored in localStorage.
 
-To create a local development administrator, run `docker compose -f infra/docker-compose.yml exec backend python -m scripts.create_dev_admin`. The command is interactive, never supplies default credentials, and refuses to run unless `APP_ENV=development`. Existing accounts are reported without changing their role, password, or status.
+To create a local development administrator, run `docker compose exec backend python -m scripts.create_dev_admin`. The command is interactive, never supplies default credentials, and refuses to run unless `APP_ENV=development`. Existing accounts are reported without changing their role, password, or status.
 
 Configure `CORS_ORIGINS` as a comma-separated explicit origin list. The included rate limiter is process-local for development; production deployments with multiple backend instances must move auth throttling to shared Redis or an equivalent centralized store.
 
@@ -54,7 +54,7 @@ Customer-only endpoints require the authenticated customer session:
 - `POST /api/v1/pets` creates a pet owned by the authenticated customer.
 - `GET/PATCH/DELETE /api/v1/pets/{pet_id}` manage only that customer's pet.
 
-Ownership is derived from the authenticated session; client-supplied owner IDs are ignored. The migration is additive and can be applied with `docker compose -f infra/docker-compose.yml exec backend alembic upgrade head`.
+Ownership is derived from the authenticated session; client-supplied owner IDs are ignored. The migration is additive and can be applied with `docker compose exec backend alembic upgrade head`.
 
 Pet images may be selected from a phone gallery using multipart `POST /api/v1/pets/upload`, or uploaded to `POST /api/v1/pets/{pet_id}/photo` when editing. Images are stored in the persistent `petora_uploads` Docker volume, not as base64 in PostgreSQL. Supported formats are JPG, PNG, and WebP up to 5 MB. `photo_url: ""` is treated as no image.
 

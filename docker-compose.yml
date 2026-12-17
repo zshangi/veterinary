@@ -14,15 +14,13 @@ services:
       retries: 10
 
   backend:
-    build: ../backend
+    build: ./backend
     env_file:
-      - ../.env
+      - .env
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://petora:change-me-locally@postgres:5432/petora}
       APP_ENV: ${APP_ENV:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # Keep the public origin here for the current server; override CORS_ORIGINS
-      # in production when the domain or IP changes.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://146.19.212.132:3000}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-60}
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-petora_session}
@@ -49,14 +47,16 @@ services:
 
   frontend:
     build:
-      context: ../frontend
+      context: ./frontend
       target: development
     environment:
       NODE_ENV: development
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+      # Use the same-origin Next.js proxy so browser cookies work on HTTP and
+      # the browser never tries to call localhost:8000 on the public server.
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
       WATCHPACK_POLLING: "true"
     volumes:
-      - ../frontend:/app
+      - ./frontend:/app
       - frontend_node_modules:/app/node_modules
       - frontend_next:/app/.next
     depends_on:

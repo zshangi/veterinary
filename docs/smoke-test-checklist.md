@@ -1,6 +1,6 @@
 # Phase 0 smoke-test checklist
 
-- [ ] `docker compose -f infra/docker-compose.yml up --build` starts all three services.
+- [ ] `docker compose up --build` starts all three services.
 - [ ] `http://localhost:3000` renders Persian RTL home page.
 - [ ] Home carousel supports previous/next controls, indicators, and touch pointer gestures.
 - [ ] `GET /api/v1/health` returns application health.
