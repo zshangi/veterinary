@@ -320,7 +320,10 @@ def save_availability(items: list[AvailabilityIn], user: User = Depends(require_
     if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
     db.query(DogWalkerAvailability).filter(DogWalkerAvailability.dog_walker_profile_id == profile.id).delete()
     for item in items:
-        if item.end_time - item.start_time != timedelta(hours=2): raise HTTPException(422, "هر زمان dog walker باید دقیقاً دو ساعت باشد")
+        start_datetime = datetime.combine(date.today(), item.start_time)
+        end_datetime = datetime.combine(date.today(), item.end_time)
+        if end_datetime - start_datetime != timedelta(hours=2):
+            raise HTTPException(422, "هر زمان dog walker باید دقیقاً دو ساعت باشد")
         db.add(DogWalkerAvailability(dog_walker_profile_id=profile.id, start_time=item.start_time, end_time=item.end_time, weekday=item.weekday))
     db.commit(); return my_availability(user, db)
 
