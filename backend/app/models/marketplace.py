@@ -1,7 +1,7 @@
 import enum
 from datetime import date, datetime, time
 from decimal import Decimal
-from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, Time, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, JSON, Numeric, String, Text, Time, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 
@@ -79,6 +79,7 @@ class DogWalkerProfile(Base):
     phone_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
     biography: Mapped[str | None] = mapped_column(Text, nullable=True)
     service_area: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    photo_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     verification_status: Mapped[MarketplaceVerificationStatus] = mapped_column(Enum(MarketplaceVerificationStatus, name="marketplace_verification_status"), default=MarketplaceVerificationStatus.pending, index=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -112,4 +113,7 @@ class DogWalkerBooking(Base):
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(30), default="pending", server_default="pending")
+    pet_ids: Mapped[list[int]] = mapped_column(JSON, default=list, server_default="[]")
+    customer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=400000, server_default="400000")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

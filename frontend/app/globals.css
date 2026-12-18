@@ -805,6 +805,8 @@ a {
   color: var(--muted);
   font-size: 14px;
 }
+.walker-photo{width:86px;height:86px;object-fit:cover;border-radius:50%;align-self:center;border:4px solid var(--pale-blue)}
+.walker-booking-form{display:grid;gap:12px;margin-top:14px;text-align:right}.walker-booking-form label{display:grid;gap:6px;color:#56616e;font-weight:700}.walker-booking-form input,.walker-booking-form textarea{width:100%;box-sizing:border-box;border:0;border-radius:14px;background:#f2f4f6;padding:12px;font:inherit}.walker-booking-form fieldset{border:1px solid #e8edef;border-radius:16px;padding:12px;display:grid;gap:8px}.walker-booking-form legend{font-weight:800;color:#56616e;padding:0 6px}.slot-check{display:flex!important;display:flex;grid-template-columns:none!important;align-items:center;gap:8px!important;background:#f8fafb;border-radius:10px;padding:9px}.slot-check input{width:auto}.walker-total{padding:12px;border-radius:14px;background:var(--peach);color:var(--deep-orange);text-align:center}.walker-total strong{display:block;font-size:18px;margin-top:4px}.walker-photo-picker{display:flex;align-items:center;gap:14px}.walker-photo-picker img{width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid var(--pale-blue)}.walker-bookings-panel{max-width:680px;margin:20px auto}
 
 /* The mobile action bar is a true edge-to-edge footer. Reserve its height so
    chat composers and page content can never be hidden underneath it. */

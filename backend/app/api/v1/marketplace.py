@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.auth import require_roles
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.models import AccountStatus, CartItem, CustomerAddress, DogWalkerAvailability, DogWalkerBooking, DogWalkerProfile, MarketplaceVerificationStatus, Product, ProductCategory, ProductImage, ShopOrder, ShopOrderItem, User, UserRole
+from app.models import AccountStatus, CartItem, CustomerAddress, DogWalkerAvailability, DogWalkerBooking, DogWalkerProfile, MarketplaceVerificationStatus, Pet, Product, ProductCategory, ProductImage, ShopOrder, ShopOrderItem, User, UserRole
 
 shop = APIRouter(prefix="/shop", tags=["shop"])
 walker = APIRouter(prefix="/dog-walkers", tags=["dog walkers"])
@@ -60,7 +60,14 @@ class BookingIn(BaseModel):
     walker_id: int
     address_id: int
     booking_date: date
-    start_time: time
+    start_time: time | None = None
+    start_times: list[time] = Field(default_factory=list, max_length=24)
+    pet_ids: list[int] = Field(default_factory=list, min_length=1, max_length=100)
+    customer_note: str | None = Field(default=None, max_length=2000)
+
+    @property
+    def requested_times(self) -> list[time]:
+        return self.start_times or ([self.start_time] if self.start_time else [])
 
 def _category(c: ProductCategory) -> dict:
     return {"id": c.id, "name": c.name, "parent_id": c.parent_id}
@@ -267,7 +274,13 @@ def add_address(payload: AddressIn, user: User = Depends(require_roles(UserRole.
 @walker.get("")
 def list_walkers(db: Session = Depends(get_db)):
     profiles = db.scalars(select(DogWalkerProfile).where(DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved)).all()
-    return [{**{k: getattr(p, k) for k in ("id", "full_name", "phone_number", "biography", "service_area")}, "customer_count": db.scalar(select(func.count(func.distinct(DogWalkerBooking.customer_id))).where(DogWalkerBooking.dog_walker_profile_id == p.id, DogWalkerBooking.status.in_(["pending", "confirmed"]))) or 0} for p in profiles]
+    return [{**{k: getattr(p, k) for k in ("id", "full_name", "phone_number", "biography", "service_area", "photo_url")}, "customer_count": db.scalar(select(func.count(func.distinct(DogWalkerBooking.customer_id))).where(DogWalkerBooking.dog_walker_profile_id == p.id, DogWalkerBooking.status.in_(["pending", "confirmed"]))) or 0} for p in profiles]
+
+@walker.get("/{walker_id}/availability")
+def public_walker_availability(walker_id: int, db: Session = Depends(get_db)):
+    profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.id == walker_id, DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved))
+    if not profile: raise HTTPException(404, "dog walker پیدا نشد")
+    return db.scalars(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == walker_id, DogWalkerAvailability.is_active.is_(True)).order_by(DogWalkerAvailability.weekday, DogWalkerAvailability.start_time)).all()
 
 @walker.get("/me")
 def get_my_walker(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
@@ -282,6 +295,18 @@ def save_my_walker(payload: WalkerProfileIn, user: User = Depends(require_roles(
     else:
         for key, value in payload.model_dump().items(): setattr(item, key, value)
     db.commit(); db.refresh(item); return item
+
+@walker.post("/me/photo")
+async def upload_walker_photo(photo: UploadFile = File(...), user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    item = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
+    if not item: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
+    if photo.content_type not in {"image/jpeg", "image/png", "image/webp"}: raise HTTPException(415, "تصویر باید JPG، PNG یا WebP باشد")
+    content = await photo.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024: raise HTTPException(413, "حجم تصویر نباید بیشتر از ۵ مگابایت باشد")
+    extension = {"image/jpeg":"jpg", "image/png":"png", "image/webp":"webp"}[photo.content_type]
+    directory = Path(settings.upload_dir) / "dog_walkers"; directory.mkdir(parents=True, exist_ok=True)
+    filename = f"{secrets.token_urlsafe(18)}.{extension}"; (directory / filename).write_bytes(content)
+    item.photo_url = f"/media/dog_walkers/{filename}"; db.commit(); db.refresh(item); return item
 
 @walker.get("/me/availability")
 def my_availability(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
@@ -299,24 +324,43 @@ def save_availability(items: list[AvailabilityIn], user: User = Depends(require_
         db.add(DogWalkerAvailability(dog_walker_profile_id=profile.id, start_time=item.start_time, end_time=item.end_time, weekday=item.weekday))
     db.commit(); return my_availability(user, db)
 
+@walker.get("/me/bookings")
+def my_walker_bookings(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
+    profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
+    if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
+    return list(db.scalars(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id).order_by(DogWalkerBooking.start_at.desc())).all())
+
 @walker.post("/bookings")
 def book_walker(payload: BookingIn, user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.id == payload.walker_id, DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved))
     address = db.scalar(select(CustomerAddress).where(CustomerAddress.id == payload.address_id, CustomerAddress.customer_id == user.id))
     if not profile or not address: raise HTTPException(404, "dog walker یا آدرس پیدا نشد")
-    start = datetime.combine(payload.booking_date, payload.start_time, tzinfo=timezone.utc); end = start + timedelta(hours=2)
-    slot_end_time = (datetime.combine(payload.booking_date, payload.start_time) + timedelta(hours=2)).time()
+    pets = list(db.scalars(select(Pet).where(Pet.id.in_(payload.pet_ids), Pet.owner_id == user.id)).all())
+    if len(pets) != len(set(payload.pet_ids)): raise HTTPException(404, "یکی از پت‌های انتخاب‌شده پیدا نشد")
+    requested_times = payload.requested_times
+    if not requested_times: raise HTTPException(422, "حداقل یک سانس را انتخاب کنید")
+    if len(set(requested_times)) != len(requested_times): raise HTTPException(422, "یک سانس را دوبار انتخاب نکنید")
+    created = []
     persian_weekday = (payload.booking_date.weekday() + 2) % 7
-    available = db.scalar(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id, DogWalkerAvailability.weekday == persian_weekday, DogWalkerAvailability.start_time <= payload.start_time, DogWalkerAvailability.end_time >= slot_end_time))
-    if not available: raise HTTPException(409, "این زمان در برنامه dog walker آزاد نیست")
-    conflict = db.scalar(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id, DogWalkerBooking.status.in_(["pending", "confirmed"]), DogWalkerBooking.start_at < end, DogWalkerBooking.end_at > start))
-    if conflict: raise HTTPException(409, "این زمان قبلاً رزرو شده است")
-    item = DogWalkerBooking(dog_walker_profile_id=profile.id, customer_id=user.id, address_id=address.id, booking_date=payload.booking_date, start_at=start, end_at=end)
-    db.add(item); db.commit(); db.refresh(item); return item
+    for selected_time in requested_times:
+        start = datetime.combine(payload.booking_date, selected_time, tzinfo=timezone.utc); end = start + timedelta(hours=2)
+        slot_end_time = (datetime.combine(payload.booking_date, selected_time) + timedelta(hours=2)).time()
+        available = db.scalar(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id, DogWalkerAvailability.weekday == persian_weekday, DogWalkerAvailability.start_time <= selected_time, DogWalkerAvailability.end_time >= slot_end_time))
+        if not available: raise HTTPException(409, f"سانس {selected_time.strftime('%H:%M')} در برنامه dog walker آزاد نیست")
+        conflict = db.scalar(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id, DogWalkerBooking.status.in_(["pending", "confirmed"]), DogWalkerBooking.start_at < end, DogWalkerBooking.end_at > start))
+        if conflict: raise HTTPException(409, f"سانس {selected_time.strftime('%H:%M')} قبلاً رزرو شده است")
+        created.append(DogWalkerBooking(dog_walker_profile_id=profile.id, customer_id=user.id, address_id=address.id, booking_date=payload.booking_date, start_at=start, end_at=end, pet_ids=list(dict.fromkeys(payload.pet_ids)), customer_note=payload.customer_note, total_amount=Decimal("400000")))
+    db.add_all(created); db.commit()
+    for item in created: db.refresh(item)
+    return created
 
 @admin.get("/dog-walkers")
 def admin_walkers(_: User = Depends(require_roles(UserRole.admin)), db: Session = Depends(get_db)):
     return db.scalars(select(DogWalkerProfile).order_by(DogWalkerProfile.created_at.desc())).all()
+
+@admin.get("/dog-walker-bookings")
+def admin_walker_bookings(_: User = Depends(require_roles(UserRole.admin)), db: Session = Depends(get_db)):
+    return list(db.scalars(select(DogWalkerBooking).order_by(DogWalkerBooking.start_at.desc())).all())
 
 @admin.post("/dog-walkers/{profile_id}/{decision}")
 def review_walker(profile_id: int, decision: str, _: User = Depends(require_roles(UserRole.admin)), db: Session = Depends(get_db)):
