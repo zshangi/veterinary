@@ -276,7 +276,7 @@ def list_walkers(db: Session = Depends(get_db)):
     profiles = db.scalars(select(DogWalkerProfile).where(DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved)).all()
     return [{**{k: getattr(p, k) for k in ("id", "full_name", "phone_number", "biography", "service_area", "photo_url")}, "customer_count": db.scalar(select(func.count(func.distinct(DogWalkerBooking.customer_id))).where(DogWalkerBooking.dog_walker_profile_id == p.id, DogWalkerBooking.status.in_(["pending", "confirmed"]))) or 0} for p in profiles]
 
-@walker.get("/{walker_id}/availability")
+@walker.get("/{walker_id:int}/availability")
 def public_walker_availability(walker_id: int, db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.id == walker_id, DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved))
     if not profile: raise HTTPException(404, "dog walker پیدا نشد")
