@@ -79,6 +79,7 @@ function drawerLinks(role: Role | null) {
     return [
       ["مدیریت کاربران", "/dashboard/admin", "settings"],
       ["مدیریت دامپزشکان", "/dashboard/admin/veterinarians", "vet"],
+      ["مدیریت داگ‌واکرها", "/dashboard/admin/dog-walkers", "user"],
       ["مدیریت اورژانس", "/dashboard/admin/emergency", "triage"],
     ] as const;
   if (role === "veterinarian")

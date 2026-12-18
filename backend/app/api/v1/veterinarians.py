@@ -396,8 +396,6 @@ def submit_my_application(
             )
         ).all()
     )
-    if VeterinarianDocumentType.license not in document_types:
-        errors.append({"field": "documents", "message": "سند مجوز حرفه‌ای الزامی است"})
     if VeterinarianDocumentType.degree not in document_types:
         errors.append({"field": "documents", "message": "سند مدرک دامپزشکی الزامی است"})
     if errors:

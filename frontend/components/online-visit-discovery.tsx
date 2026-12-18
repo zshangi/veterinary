@@ -11,6 +11,7 @@ import {
   mediaUrl,
 } from "@/lib/api";
 import { PersianDatePicker } from "@/components/public-veterinarian-profile";
+import { formatSpecialties } from "@/components/veterinarian-utils";
 
 const PAGE_SIZE = 6;
 
@@ -66,7 +67,7 @@ function VetCard({
         <VetAvatar vet={vet} />
         <div className="online-vet-identity">
           <h2>{vet.full_name}</h2>
-          <p>{vet.specialties.join("، ") || "دامپزشک عمومی"}</p>
+          <p>{formatSpecialties(vet.specialties) || "دامپزشک عمومی"}</p>
           <span className="availability-pill">
             <i /> زمان‌های قابل رزرو
           </span>

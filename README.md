@@ -14,7 +14,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:3000 and http://localhost:8000/docs. Backend health is at http://localhost:8000/api/v1/health and database health is at http://localhost:8000/api/v1/health/db.
+Open http://localhost:3000. The backend is available internally to the frontend through `/api/v1`; its docs and health endpoints can be checked with `docker compose exec backend` or from another service on the Compose network.
 
 فرانت‌اند در محیط توسعه با `next dev` اجرا می‌شود و پوشه‌ی `frontend` مستقیماً داخل کانتینر mount شده است؛ بنابراین تغییرات کد و استایل بدون rebuild شدن image به‌صورت خودکار اعمال می‌شوند. فقط بعد از تغییر `package.json` یا `package-lock.json` یک‌بار `up --build` اجرا کنید تا وابستگی‌ها به‌روز شوند.
 

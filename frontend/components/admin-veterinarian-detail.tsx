@@ -30,6 +30,7 @@ export function AdminVeterinarianDetail({ profileId }: { profileId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'approve' | 'reject' | 'suspend' | 'reinstate' | 'publish' | 'unpublish' | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -54,17 +55,14 @@ export function AdminVeterinarianDetail({ profileId }: { profileId: string }) {
 
   async function action(kind: 'approve' | 'reject' | 'suspend' | 'reinstate' | 'publish' | 'unpublish') {
     const labels = { approve: 'تأیید', reject: 'رد', suspend: 'تعلیق', reinstate: 'فعال‌سازی مجدد', publish: 'انتشار عمومی', unpublish: 'لغو نمایش عمومی' };
-    if (!window.confirm(`آیا از ${labels[kind]} این پرونده مطمئن هستید؟`)) return;
     let body: string | undefined;
     if (kind === 'reject' || kind === 'suspend') {
-      const reason = window.prompt('دلیل این تصمیم را وارد کنید:')?.trim();
-      if (!reason) return;
-      body = JSON.stringify({ reason });
+      body = JSON.stringify({ reason: 'تصمیم مدیر پس از بررسی پرونده' });
     }
     setBusy(true); setError('');
     try { const updated = await apiFetch<AdminVeterinarianDetailData>(`/admin/veterinarians/${profileId}/${kind}`, { method: 'POST', ...(body ? { body } : {}) }); setProfile(updated); setReviews(await apiFetch<VeterinarianReview[]>(`/admin/veterinarians/${profileId}/reviews`)); }
     catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'ثبت تصمیم ناموفق بود'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setConfirmAction(null); }
   }
 
   async function preview(document: VeterinarianDocument) {
@@ -77,12 +75,13 @@ export function AdminVeterinarianDetail({ profileId }: { profileId: string }) {
   return <main className="customer-mobile-page veterinarian-page"><div className="mobile-page-header"><h1>جزئیات پرونده دامپزشک</h1></div><div className="customer-content">
     <div className="vet-page-heading"><div><Link className="text-button" href="/dashboard/admin/veterinarians">‹ بازگشت به فهرست</Link><h2>{profile.full_name}</h2><p dir="ltr">{profile.user_email}</p></div><span className={`vet-status ${veterinarianStatusClasses[profile.verification_status]}`}>{veterinarianStatusLabels[profile.verification_status]}</span></div>
     {error && <p className="customer-message error" role="alert">{error}</p>}
-    <section className="customer-panel"><div className="section-heading"><h2>اقدامات بررسی</h2><span className="muted-text">حساب: {profile.account_status}</span></div><div className="admin-actions">{profile.verification_status === 'pending_review' && <><button className="customer-primary" disabled={busy} onClick={() => action('approve')}>تأیید درخواست</button><button className="customer-secondary danger-button" disabled={busy} onClick={() => action('reject')}>رد درخواست</button></>}{profile.verification_status === 'approved' && <><button className={profile.is_public ? 'customer-secondary danger-button' : 'customer-primary'} disabled={busy} onClick={() => action(profile.is_public ? 'unpublish' : 'publish')}>{profile.is_public ? 'غیرفعال‌سازی نمایش عمومی' : 'فعال‌سازی نمایش عمومی'}</button><button className="customer-secondary danger-button" disabled={busy} onClick={() => action('suspend')}>تعلیق دامپزشک</button></>}{profile.verification_status === 'suspended' && <button className="customer-primary" disabled={busy} onClick={() => action('reinstate')}>فعال‌سازی مجدد</button>}</div>{profile.is_public && profile.public_slug && <p className="customer-message success">پروفایل عمومی فعال است: <Link href={`/veterinarians/${encodeURIComponent(profile.public_slug)}`}>مشاهده پروفایل عمومی</Link></p>}</section>
+    <section className="customer-panel"><div className="section-heading"><h2>اقدامات بررسی</h2><span className="muted-text">حساب: {profile.account_status}</span></div><div className="admin-actions">{profile.verification_status === 'pending_review' && <><button className="customer-primary" disabled={busy} onClick={() => setConfirmAction('approve')}>تأیید درخواست</button><button className="customer-secondary danger-button" disabled={busy} onClick={() => setConfirmAction('reject')}>رد درخواست</button></>}{profile.verification_status === 'approved' && <><button className={profile.is_public ? 'customer-secondary danger-button' : 'customer-primary'} disabled={busy} onClick={() => setConfirmAction(profile.is_public ? 'unpublish' : 'publish')}>{profile.is_public ? 'غیرفعال‌سازی نمایش عمومی' : 'فعال‌سازی نمایش عمومی'}</button><button className="customer-secondary danger-button" disabled={busy} onClick={() => setConfirmAction('suspend')}>تعلیق دامپزشک</button></>}{profile.verification_status === 'suspended' && <button className="customer-primary" disabled={busy} onClick={() => setConfirmAction('reinstate')}>فعال‌سازی مجدد</button>}</div>{profile.is_public && profile.public_slug && <p className="customer-message success">پروفایل عمومی فعال است: <Link href={`/veterinarians/${encodeURIComponent(profile.public_slug)}`}>مشاهده پروفایل عمومی</Link></p>}</section>
     <section className="customer-panel"><h2>اطلاعات حرفه‌ای</h2><div className="vet-readonly-grid"><strong>مدرک</strong><span>{profile.veterinary_degree}</span><strong>دانشگاه</strong><span>{profile.university}</span><strong>فارغ‌التحصیلی</strong><span>{profile.graduation_year}</span><strong>سابقه</strong><span>{profile.experience_years} سال</span><strong>مجوز</strong><span>{profile.license_number} — {profile.license_issuing_authority}</span><strong>تخصص‌ها</strong><span>{profile.specialties.join('، ')}</span><strong>معرفی</strong><span>{profile.biography || 'ثبت نشده'}</span><strong>کلینیک</strong><span>{profile.clinic_name || 'ثبت نشده'}</span><strong>تماس</strong><span>{profile.clinic_phone || 'ثبت نشده'}</span></div></section>
     <section className="customer-panel"><h2>تصویر پروفایل</h2>{photoUrl ? <div className="vet-profile-photo" style={{ backgroundImage: `url("${photoUrl}")`, backgroundPosition: 'center', backgroundSize: 'cover' }} role="img" aria-label={`تصویر ${profile.full_name}`} /> : <p className="muted-text">تصویری برای این دامپزشک ثبت نشده است.</p>}</section>
     <section className="customer-panel vet-documents"><div className="section-heading"><h2>مدارک ({documents.length})</h2><span className="muted-text">دسترسی خصوصی مدیر</span></div>{documents.length === 0 ? <p className="muted-text">مدرکی ثبت نشده است.</p> : <ul className="vet-document-list">{documents.map((document) => <li key={document.id}><div><strong>{documentTypeLabels[document.document_type]}</strong><span>{document.original_filename} · {formatBytes(document.byte_size)}</span></div><button className="text-button" onClick={() => preview(document)}>مشاهده سند</button></li>)}</ul>}</section>
     <ServiceRequests profileId={profileId} profile={profile} onUpdate={setProfile} />
     <Performance profileId={profileId} />
     <section className="customer-panel"><h2>تاریخچه بررسی</h2>{reviews.length === 0 ? <p className="muted-text">هنوز تصمیمی ثبت نشده است.</p> : <ul className="review-history">{reviews.map((review) => <li key={review.id}><div><strong>{veterinarianStatusLabels[review.from_status]} ← {veterinarianStatusLabels[review.to_status]}</strong><span>{review.reviewer_email || 'مدیر حذف‌شده'} · {new Date(review.created_at).toLocaleString('fa-IR')}</span></div>{review.reason && <p>{review.reason}</p>}</li>)}</ul>}</section>
+    {confirmAction && <div className="confirm-modal-backdrop" role="presentation"><div className="confirm-modal" role="dialog" aria-modal="true"><h2>تأیید تصمیم مدیر</h2><p>آیا از انجام این اقدام برای «{profile.full_name}» مطمئن هستید؟</p><div className="admin-actions"><button className="customer-primary" disabled={busy} onClick={() => void action(confirmAction)}>تأیید و ادامه</button><button className="customer-secondary" onClick={() => setConfirmAction(null)}>انصراف</button></div></div></div>}
   </div></main>;
 }

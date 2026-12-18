@@ -10,6 +10,7 @@ import {
   PublicVeterinarianPage,
 } from "@/lib/api";
 import { PersianDatePicker } from "@/components/public-veterinarian-profile";
+import { formatSpecialties } from "@/components/veterinarian-utils";
 
 const PAGE_SIZE = 10;
 const dayNames = [
@@ -178,7 +179,7 @@ export function PublicVeterinarianDirectory() {
                 <div>
                   <h2>{vet.full_name}</h2>
                   <p className="public-vet-specialties">
-                    {vet.specialties.join("، ") || "دامپزشک عمومی"}
+                    {formatSpecialties(vet.specialties) || "دامپزشک عمومی"}
                   </p>
                   <p className="public-vet-experience">
                     {vet.experience_years} سال تجربه

@@ -353,7 +353,15 @@ def cancel_customer_appointment(appointment_id: int, user: User = Depends(requir
 @vet_router.get("/appointments", response_model=list[AppointmentResponse])
 def list_vet_appointments(user: User = Depends(require_roles(UserRole.veterinarian)), db: Session = Depends(get_db)):
     profile = _my_profile(db, user)
-    return [_appointment_response(item) for item in db.scalars(select(Appointment).where(Appointment.veterinarian_profile_id == profile.id).order_by(Appointment.start_at.desc())).all()]
+    items = list(db.scalars(select(Appointment).where(Appointment.veterinarian_profile_id == profile.id).order_by(Appointment.start_at.desc())).all())
+    changed = False
+    now = datetime.now(timezone.utc)
+    for item in items:
+        if item.status is AppointmentStatus.confirmed and item.end_at <= now:
+            item.status = AppointmentStatus.completed
+            changed = True
+    if changed: db.commit()
+    return [_appointment_response(item) for item in items]
 
 
 @vet_router.get("/reminders", response_model=list[AppointmentReminder])
@@ -381,6 +389,8 @@ def update_vet_appointment(appointment_id: int, payload: AppointmentStatusUpdate
     ensure_status_transition(item.status, payload.status)
     if payload.status == AppointmentStatus.cancelled_by_customer:
         raise HTTPException(status_code=403, detail="این وضعیت توسط مشتری ثبت می‌شود")
+    if payload.status in {AppointmentStatus.completed, AppointmentStatus.no_show}:
+        raise HTTPException(status_code=403, detail="تکمیل یا عدم مراجعه به‌صورت خودکار توسط سیستم ثبت می‌شود")
     if payload.status in {AppointmentStatus.cancelled_by_veterinarian, AppointmentStatus.rejected} and not (payload.cancellation_reason or payload.veterinarian_note):
         raise HTTPException(status_code=422, detail="دلیل این تغییر وضعیت الزامی است")
     item.status = payload.status

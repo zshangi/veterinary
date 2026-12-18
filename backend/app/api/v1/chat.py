@@ -120,6 +120,7 @@ class ConsultationSessionResponse(BaseModel):
 
 class EndConsultationPayload(BaseModel):
     reason: ConsultationEndReason | None = None
+    note: str | None = Field(default=None, max_length=2000)
 
 
 class ConnectionManager:
@@ -386,6 +387,9 @@ async def end_consultation_session(appointment_id: int, payload: EndConsultation
     session = db.scalar(select(ConsultationSession).where(ConsultationSession.appointment_id == appointment.id).with_for_update()) or _session(db, appointment)
     if session.status is ConsultationSessionStatus.ended:
         raise HTTPException(status_code=409, detail="جلسه مشاوره قبلاً به پایان رسیده است")
+    now = _now_utc()
+    if session.status is ConsultationSessionStatus.active and session.started_at and (now - _as_utc(session.started_at)).total_seconds() < 30 * 60 and not (payload and payload.note and payload.note.strip()):
+        raise HTTPException(status_code=422, detail="برای پایان جلسه قبل از ۳۰ دقیقه، توضیحات الزامی است")
     if session.status is ConsultationSessionStatus.active and session.expires_at and _as_utc(session.expires_at) <= _now_utc():
         session.status = ConsultationSessionStatus.ended
         session.ended_at = _now_utc()
@@ -399,6 +403,8 @@ async def end_consultation_session(appointment_id: int, payload: EndConsultation
         session.ended_by = user.id
         session.end_reason = (payload.reason if payload and payload.reason in {ConsultationEndReason.customer_ended, ConsultationEndReason.veterinarian_ended} else ConsultationEndReason.veterinarian_ended if user.role is UserRole.veterinarian else ConsultationEndReason.customer_ended)
         appointment.status = AppointmentStatus.completed
+        if payload and payload.note:
+            appointment.veterinarian_note = payload.note.strip()
     db.commit()
     response = _session_response(session)
     await manager.broadcast(conversation.id, {"type": "consultation_ended", "session": response.model_dump(mode="json")})

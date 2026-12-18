@@ -3,12 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 const services = [
-  ["calendar", "نوبت‌دهی"],
-  ["shop", "فروشگاه"],
-  ["triage", "تریاژ"],
-  ["lost", "گمشدگان"],
-  ["walk", "خدمات پیاده‌روی"],
-  ["support", "خدمات حمایتی"],
+  ["calendar", "نوبت‌دهی", "/online-visit"], ["shop", "فروشگاه", "/shop"], ["triage", "تریاژ", "/triage"], ["lost", "گمشدگان", "/blog"], ["walk", "خدمات پیاده‌روی", "/dog-walkers"], ["support", "اورژانس", "/emergency"],
 ];
 
 function ServiceIcon({ name }: { name: string }) {
@@ -57,20 +52,20 @@ export default function HomePage() {
       <section className="section">
         <div className="container">
           <div className="services">
-            {services.map(([icon, title]) => (
-              <div className="service-card" key={title}>
+            {services.map(([icon, title, href]) => (
+              <Link className="service-card" key={title} href={href}>
                 <div className="service-icon">
                   <ServiceIcon name={icon} />
                 </div>
                 <span>{title}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
       </section>
       <section className="section">
         <div className="container">
-          <div className="teriaz-image-wrap">
+          <Link className="teriaz-image-wrap" href="/triage" aria-label="ورود به تریاژ">
             <Image
               className="teriaz-image"
               src="/teriaz.png"
@@ -78,7 +73,7 @@ export default function HomePage() {
               width={1610}
               height={977}
             />
-          </div>
+          </Link>
         </div>
       </section>
     </main>

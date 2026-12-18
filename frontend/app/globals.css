@@ -805,6 +805,20 @@ a {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* The mobile action bar is a true edge-to-edge footer. Reserve its height so
+   chat composers and page content can never be hidden underneath it. */
+@media (max-width: 700px) {
+  body { padding-bottom: 76px; }
+  .site-footer { padding-bottom: 12px; }
+  .bottom-nav, .dashboard-shell > .bottom-nav {
+    position: fixed !important; right: 0 !important; left: 0 !important; bottom: 0 !important;
+    width: 100% !important; height: 68px !important; margin: 0 !important;
+    border-radius: 0 !important; z-index: 1000; box-shadow: 0 -8px 26px rgba(35,47,57,.12);
+  }
+  .appointment-chat { position: relative; z-index: 1001; padding-bottom: 0; }
+  .appointment-chat .chat-composer { z-index: 1002; }
+}
 .site-footer .container {
   display: flex;
   align-items: center;
