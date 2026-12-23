@@ -18,7 +18,7 @@ Open http://localhost:3000. The backend is available internally to the frontend 
 
 فرانت‌اند در محیط توسعه با `next dev` اجرا می‌شود و پوشه‌ی `frontend` مستقیماً داخل کانتینر mount شده است؛ بنابراین تغییرات کد و استایل بدون rebuild شدن image به‌صورت خودکار اعمال می‌شوند. فقط بعد از تغییر `package.json` یا `package-lock.json` یک‌بار `up --build` اجرا کنید تا وابستگی‌ها به‌روز شوند.
 
-Run the initial migration explicitly:
+The backend container applies all pending migrations before starting the API. To apply migrations manually (for example after changing the database connection), run:
 
 ```bash
 docker compose exec backend alembic upgrade head

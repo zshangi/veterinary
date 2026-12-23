@@ -92,6 +92,7 @@ class DogWalkerAvailability(Base):
     weekday: Mapped[int] = mapped_column(Integer)
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)
+    capacity: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 class CustomerAddress(Base):

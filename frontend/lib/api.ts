@@ -141,5 +141,5 @@ export type ShopCart = { items: ShopCartItem[]; total_amount: string | number };
 export type ShopOrder = { id: number; status: string; total_amount: string | number; shipping_address: string; created_at: string };
 export type CustomerAddress = { id: number; label: string; address: string; postal_code: string | null };
 export type DogWalker = { id: number; full_name: string; phone_number: string | null; biography: string | null; service_area: string | null; photo_url?: string | null; customer_count: number };
-export type DogWalkerAvailability = { id: number; weekday: number; start_time: string; end_time: string; is_active: boolean };
+export type DogWalkerAvailability = { id: number; weekday: number; start_time: string; end_time: string; capacity: number; booked_pets?: number; remaining_capacity?: number; booking_date?: string; is_active: boolean };
 export type DogWalkerBooking = { id: number; dog_walker_profile_id: number; customer_id: number; address_id: number; booking_date: string; start_at: string; end_at: string; status: string; pet_ids: number[]; customer_note: string | null; total_amount: string | number };

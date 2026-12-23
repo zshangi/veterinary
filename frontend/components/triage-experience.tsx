@@ -732,21 +732,21 @@ function ResultView({
       {session.result?.symptoms.map((symptom) => (
         <article className="triage-result-symptom" key={symptom.id}>
           <h2>{symptom.title_original}</h2>
-          {symptom.guidance.map((guidance) => (
-            <div
-              className={`triage-guidance ${guidance.severity}`}
-              key={guidance.severity}
-            >
-              <h3>{severityLabels[guidance.severity]}</h3>
-              {guidance.availability_status === "provided" ? (
+          {symptom.guidance
+            .filter(
+              (guidance) =>
+                guidance.availability_status === "provided" &&
+                Boolean(guidance.guidance_original?.trim()),
+            )
+            .map((guidance) => (
+              <div
+                className={`triage-guidance ${guidance.severity}`}
+                key={guidance.severity}
+              >
+                <h3>{severityLabels[guidance.severity]}</h3>
                 <p>{guidance.guidance_original}</p>
-              ) : (
-                <p className="triage-missing">
-                  این بخش در انتظار بررسی و تأیید دامپزشک است.
-                </p>
-              )}
-            </div>
-          ))}
+              </div>
+            ))}
         </article>
       ))}
       <div className="triage-action-row">

@@ -9,6 +9,9 @@ function safeHtml(value: string) {
   const doc = new DOMParser().parseFromString(value, 'text/html');
   doc.querySelectorAll('script,style,iframe,object,embed').forEach((node) => node.remove());
   doc.body.querySelectorAll('*').forEach((node) => {
+    node.removeAttribute('style');
+    node.removeAttribute('class');
+    node.removeAttribute('id');
     [...node.attributes].forEach((attribute) => {
       const name = attribute.name.toLowerCase();
       if (name.startsWith('on') || (name === 'href' && /^\s*javascript:/i.test(attribute.value))) node.removeAttribute(attribute.name);

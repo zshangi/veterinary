@@ -56,6 +56,7 @@ class AvailabilityIn(BaseModel):
     weekday: int = Field(ge=0, le=6)
     start_time: time
     end_time: time
+    capacity: int = Field(default=4, ge=1, le=100)
 class BookingIn(BaseModel):
     walker_id: int
     address_id: int
@@ -280,7 +281,36 @@ def list_walkers(db: Session = Depends(get_db)):
 def public_walker_availability(walker_id: int, db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.id == walker_id, DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved))
     if not profile: raise HTTPException(404, "dog walker پیدا نشد")
-    return db.scalars(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == walker_id, DogWalkerAvailability.is_active.is_(True)).order_by(DogWalkerAvailability.weekday, DogWalkerAvailability.start_time)).all()
+    availability = list(db.scalars(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == walker_id, DogWalkerAvailability.is_active.is_(True)).order_by(DogWalkerAvailability.weekday, DogWalkerAvailability.start_time)).all())
+    today = date.today()
+    current_weekday = (today.weekday() + 2) % 7
+    result = []
+    for slot in availability:
+        days_until = (slot.weekday - current_weekday) % 7
+        booking_date = today + timedelta(days=days_until)
+        bookings = db.scalars(
+            select(DogWalkerBooking).where(
+                DogWalkerBooking.dog_walker_profile_id == walker_id,
+                DogWalkerBooking.booking_date == booking_date,
+                DogWalkerBooking.start_at == datetime.combine(booking_date, slot.start_time, tzinfo=timezone.utc),
+                DogWalkerBooking.status.in_(["pending", "confirmed"]),
+            )
+        ).all()
+        booked_pets = sum(len(item.pet_ids or []) for item in bookings)
+        remaining = max(slot.capacity - booked_pets, 0)
+        if remaining:
+            result.append({
+                "id": slot.id,
+                "weekday": slot.weekday,
+                "start_time": slot.start_time,
+                "end_time": slot.end_time,
+                "capacity": slot.capacity,
+                "booked_pets": booked_pets,
+                "remaining_capacity": remaining,
+                "booking_date": booking_date,
+                "is_active": slot.is_active,
+            })
+    return result
 
 @walker.get("/me")
 def get_my_walker(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
@@ -319,12 +349,17 @@ def save_availability(items: list[AvailabilityIn], user: User = Depends(require_
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
     if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
     db.query(DogWalkerAvailability).filter(DogWalkerAvailability.dog_walker_profile_id == profile.id).delete()
+    seen = set()
     for item in items:
         start_datetime = datetime.combine(date.today(), item.start_time)
         end_datetime = datetime.combine(date.today(), item.end_time)
-        if end_datetime - start_datetime != timedelta(hours=2):
-            raise HTTPException(422, "هر زمان dog walker باید دقیقاً دو ساعت باشد")
-        db.add(DogWalkerAvailability(dog_walker_profile_id=profile.id, start_time=item.start_time, end_time=item.end_time, weekday=item.weekday))
+        if item.start_time.minute or item.start_time.second or item.start_time < time(9) or item.start_time.hour > 18 or item.end_time > time(20) or end_datetime - start_datetime != timedelta(hours=2):
+            raise HTTPException(422, "سانس‌ها باید دو ساعته و در بازه ۹ صبح تا ۸ شب باشند")
+        key = (item.weekday, item.start_time)
+        if key in seen:
+            raise HTTPException(422, "یک سانس را دوبار انتخاب نکنید")
+        seen.add(key)
+        db.add(DogWalkerAvailability(dog_walker_profile_id=profile.id, start_time=item.start_time, end_time=item.end_time, capacity=item.capacity))
     db.commit(); return my_availability(user, db)
 
 @walker.get("/me/bookings")
@@ -348,10 +383,12 @@ def book_walker(payload: BookingIn, user: User = Depends(require_roles(UserRole.
     for selected_time in requested_times:
         start = datetime.combine(payload.booking_date, selected_time, tzinfo=timezone.utc); end = start + timedelta(hours=2)
         slot_end_time = (datetime.combine(payload.booking_date, selected_time) + timedelta(hours=2)).time()
-        available = db.scalar(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id, DogWalkerAvailability.weekday == persian_weekday, DogWalkerAvailability.start_time <= selected_time, DogWalkerAvailability.end_time >= slot_end_time))
+        available = db.scalar(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id, DogWalkerAvailability.weekday == persian_weekday, DogWalkerAvailability.start_time == selected_time, DogWalkerAvailability.end_time == slot_end_time, DogWalkerAvailability.is_active.is_(True)).with_for_update())
         if not available: raise HTTPException(409, f"سانس {selected_time.strftime('%H:%M')} در برنامه dog walker آزاد نیست")
-        conflict = db.scalar(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id, DogWalkerBooking.status.in_(["pending", "confirmed"]), DogWalkerBooking.start_at < end, DogWalkerBooking.end_at > start))
-        if conflict: raise HTTPException(409, f"سانس {selected_time.strftime('%H:%M')} قبلاً رزرو شده است")
+        existing = db.scalars(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id, DogWalkerBooking.booking_date == payload.booking_date, DogWalkerBooking.start_at == start, DogWalkerBooking.status.in_(["pending", "confirmed"]))).all()
+        booked_pets = sum(len(item.pet_ids or []) for item in existing)
+        if booked_pets + len(set(payload.pet_ids)) > available.capacity:
+            raise HTTPException(409, f"ظرفیت سانس {selected_time.strftime('%H:%M')} تکمیل شده است")
         created.append(DogWalkerBooking(dog_walker_profile_id=profile.id, customer_id=user.id, address_id=address.id, booking_date=payload.booking_date, start_at=start, end_at=end, pet_ids=list(dict.fromkeys(payload.pet_ids)), customer_note=payload.customer_note, total_amount=Decimal("400000")))
     db.add_all(created); db.commit()
     for item in created: db.refresh(item)
