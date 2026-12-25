@@ -80,7 +80,7 @@ function VetCard({
         </p>
         <div className="online-vet-meta">
           <span>✦ {vet.experience_years} سال تجربه</span>
-          <span>◉ ویزیت آنلاین</span>
+          <span>◉ مشاوره آنلاین</span>
         </div>
       </div>
       <div className="online-vet-slots">
@@ -121,7 +121,11 @@ function VetCard({
   );
 }
 
-export function OnlineVisitDiscovery({ service = "online_visit" }: { service?: "online_visit" | "nutrition_consultation" }) {
+export function OnlineVisitDiscovery({
+  service = "online_visit",
+}: {
+  service?: "online_visit" | "nutrition_consultation";
+}) {
   const nutrition = service === "nutrition_consultation";
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -177,7 +181,9 @@ export function OnlineVisitDiscovery({ service = "online_visit" }: { service?: "
       <section className="online-visit-hero">
         <div className="container">
           <div className="online-visit-intro">
-            <span className="eyebrow">{nutrition ? "مشاوره تغذیه پپیتوس" : "ویزیت آنلاین پپیتوس"}</span>
+            <span className="eyebrow">
+              {nutrition ? "مشاوره تغذیه پپیتوس" : "مشاوره آنلاین پپیتوس"}
+            </span>
             <h1>
               زمان مناسب را پیدا کنید،
               <br />
@@ -248,7 +254,9 @@ export function OnlineVisitDiscovery({ service = "online_visit" }: { service?: "
             <h2>
               {hasFilter
                 ? "دامپزشکان دارای زمان آزاد"
-                : nutrition ? "مشاوران تغذیه آماده خدمت" : "دامپزشکان آماده ویزیت"}
+                : nutrition
+                  ? "مشاوران تغذیه آماده خدمت"
+                  : "دامپزشکان آماده ویزیت"}
             </h2>
           </div>
           {page && <span className="result-count">{page.total} دامپزشک</span>}

@@ -89,6 +89,10 @@ class DogWalkerAvailability(Base):
     __tablename__ = "dog_walker_availability"
     id: Mapped[int] = mapped_column(primary_key=True)
     dog_walker_profile_id: Mapped[int] = mapped_column(ForeignKey("dog_walker_profiles.id", ondelete="CASCADE"), index=True)
+    # New availability is date-specific. The legacy weekday column is kept for
+    # existing rows and historical compatibility, but is no longer used by the
+    # dog-walker availability API.
+    availability_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     weekday: Mapped[int] = mapped_column(Integer)
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)

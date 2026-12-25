@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 import secrets
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -9,12 +10,13 @@ from sqlalchemy.orm import Session
 from app.api.v1.auth import require_roles
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.models import AccountStatus, CartItem, CustomerAddress, DogWalkerAvailability, DogWalkerBooking, DogWalkerProfile, MarketplaceVerificationStatus, Pet, Product, ProductCategory, ProductImage, ShopOrder, ShopOrderItem, User, UserRole
+from app.models import AccountStatus, CartItem, CustomerAddress, CustomerProfile, DogWalkerAvailability, DogWalkerBooking, DogWalkerProfile, MarketplaceVerificationStatus, Pet, Product, ProductCategory, ProductImage, ShopOrder, ShopOrderItem, User, UserRole
 
 shop = APIRouter(prefix="/shop", tags=["shop"])
 walker = APIRouter(prefix="/dog-walkers", tags=["dog walkers"])
 customer = APIRouter(prefix="/customers", tags=["customer addresses"])
 admin = APIRouter(prefix="/admin/marketplace", tags=["marketplace administration"])
+DOG_WALKER_TIMEZONE = ZoneInfo("Asia/Tehran")
 
 class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -53,7 +55,7 @@ class WalkerProfileIn(BaseModel):
     biography: str | None = Field(default=None, max_length=4000)
     service_area: str | None = Field(default=None, max_length=240)
 class AvailabilityIn(BaseModel):
-    weekday: int = Field(ge=0, le=6)
+    date: date
     start_time: time
     end_time: time
     capacity: int = Field(default=4, ge=1, le=100)
@@ -70,11 +72,34 @@ class BookingIn(BaseModel):
     def requested_times(self) -> list[time]:
         return self.start_times or ([self.start_time] if self.start_time else [])
 
+def _walker_slot_start_utc(booking_date: date, start_time: time) -> datetime:
+    return datetime.combine(booking_date, start_time, tzinfo=DOG_WALKER_TIMEZONE).astimezone(timezone.utc)
+
 def _category(c: ProductCategory) -> dict:
     return {"id": c.id, "name": c.name, "parent_id": c.parent_id}
 def _product(p: Product, c: ProductCategory, db: Session | None = None) -> dict:
     images = [] if db is None else [image.image_url for image in db.scalars(select(ProductImage).where(ProductImage.product_id == p.id).order_by(ProductImage.is_primary.desc(), ProductImage.sort_order, ProductImage.id)).all()]
     return {"id": p.id, "name": p.name, "price": p.price, "description": p.description, "category_id": c.id, "category_name": c.name, "stock_quantity": p.stock_quantity, "is_active": p.is_active, "is_available": p.is_active and p.stock_quantity > 0, "images": images}
+
+def _walker_availability_summary(item: DogWalkerAvailability, db: Session) -> dict:
+    bookings = list(db.scalars(select(DogWalkerBooking).where(
+        DogWalkerBooking.dog_walker_profile_id == item.dog_walker_profile_id,
+        DogWalkerBooking.booking_date == item.availability_date,
+        DogWalkerBooking.start_at == _walker_slot_start_utc(item.availability_date, item.start_time),
+        DogWalkerBooking.status.in_(["pending", "confirmed"]),
+    )).all()) if item.availability_date is not None else []
+    booked_pets = sum(len(booking.pet_ids or []) for booking in bookings)
+    return {
+        "id": item.id,
+        "date": item.availability_date,
+        "start_time": item.start_time,
+        "end_time": item.end_time,
+        "capacity": item.capacity,
+        "booked_pets": booked_pets,
+        "booking_count": len(bookings),
+        "remaining_capacity": max(item.capacity - booked_pets, 0),
+        "is_active": item.is_active,
+    }
 
 def _check_shop_manager(user: User) -> None:
     if user.role == UserRole.pet_shop_manager and user.account_status != AccountStatus.active:
@@ -281,35 +306,21 @@ def list_walkers(db: Session = Depends(get_db)):
 def public_walker_availability(walker_id: int, db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.id == walker_id, DogWalkerProfile.is_public.is_(True), DogWalkerProfile.verification_status == MarketplaceVerificationStatus.approved))
     if not profile: raise HTTPException(404, "dog walker پیدا نشد")
-    availability = list(db.scalars(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == walker_id, DogWalkerAvailability.is_active.is_(True)).order_by(DogWalkerAvailability.weekday, DogWalkerAvailability.start_time)).all())
     today = date.today()
-    current_weekday = (today.weekday() + 2) % 7
+    availability = list(db.scalars(select(DogWalkerAvailability).where(
+        DogWalkerAvailability.dog_walker_profile_id == walker_id,
+        DogWalkerAvailability.availability_date.is_not(None),
+        DogWalkerAvailability.availability_date >= today,
+        DogWalkerAvailability.is_active.is_(True),
+    ).order_by(DogWalkerAvailability.availability_date, DogWalkerAvailability.start_time)).all())
     result = []
     for slot in availability:
-        days_until = (slot.weekday - current_weekday) % 7
-        booking_date = today + timedelta(days=days_until)
-        bookings = db.scalars(
-            select(DogWalkerBooking).where(
-                DogWalkerBooking.dog_walker_profile_id == walker_id,
-                DogWalkerBooking.booking_date == booking_date,
-                DogWalkerBooking.start_at == datetime.combine(booking_date, slot.start_time, tzinfo=timezone.utc),
-                DogWalkerBooking.status.in_(["pending", "confirmed"]),
-            )
-        ).all()
-        booked_pets = sum(len(item.pet_ids or []) for item in bookings)
-        remaining = max(slot.capacity - booked_pets, 0)
-        if remaining:
-            result.append({
-                "id": slot.id,
-                "weekday": slot.weekday,
-                "start_time": slot.start_time,
-                "end_time": slot.end_time,
-                "capacity": slot.capacity,
-                "booked_pets": booked_pets,
-                "remaining_capacity": remaining,
-                "booking_date": booking_date,
-                "is_active": slot.is_active,
-            })
+        booking_date = slot.availability_date
+        if booking_date is None:
+            continue
+        summary = _walker_availability_summary(slot, db)
+        if summary["remaining_capacity"]:
+            result.append(summary)
     return result
 
 @walker.get("/me")
@@ -339,34 +350,136 @@ async def upload_walker_photo(photo: UploadFile = File(...), user: User = Depend
     item.photo_url = f"/media/dog_walkers/{filename}"; db.commit(); db.refresh(item); return item
 
 @walker.get("/me/availability")
-def my_availability(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
+def my_availability(availability_date: date | None = Query(default=None, alias="date"), user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
     if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
-    return db.scalars(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id)).all()
+    query = select(DogWalkerAvailability).where(
+        DogWalkerAvailability.dog_walker_profile_id == profile.id,
+        DogWalkerAvailability.availability_date.is_not(None),
+    )
+    if availability_date is not None:
+        query = query.where(DogWalkerAvailability.availability_date == availability_date)
+    rows = db.scalars(query.order_by(DogWalkerAvailability.availability_date, DogWalkerAvailability.start_time)).all()
+    return [_walker_availability_summary(item, db) for item in rows]
 
 @walker.put("/me/availability")
-def save_availability(items: list[AvailabilityIn], user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
+def save_availability(items: list[AvailabilityIn], availability_date: date | None = Query(default=None, alias="date"), user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
     if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
-    db.query(DogWalkerAvailability).filter(DogWalkerAvailability.dog_walker_profile_id == profile.id).delete()
+    dates = {availability_date} if availability_date is not None else {item.date for item in items}
+    if not dates:
+        raise HTTPException(422, "تاریخ سانس‌ها مشخص نشده است")
+    if any(item.date not in dates for item in items):
+        raise HTTPException(422, "تمام سانس‌ها باید برای همان تاریخ باشند")
+    existing_rows = list(db.scalars(select(DogWalkerAvailability).where(
+        DogWalkerAvailability.dog_walker_profile_id == profile.id,
+        DogWalkerAvailability.availability_date.in_(dates),
+    )).all())
+    incoming_keys = {(item.date, item.start_time) for item in items}
+    for existing in existing_rows:
+        if (existing.availability_date, existing.start_time) not in incoming_keys:
+            active_bookings = db.scalar(select(func.count(DogWalkerBooking.id)).where(
+                DogWalkerBooking.dog_walker_profile_id == profile.id,
+                DogWalkerBooking.booking_date == existing.availability_date,
+                DogWalkerBooking.start_at == _walker_slot_start_utc(existing.availability_date, existing.start_time),
+                DogWalkerBooking.status.in_(["pending", "confirmed"]),
+            )) or 0
+            if active_bookings:
+                raise HTTPException(409, "سانسی که درخواست رزرو دارد قابل حذف نیست")
+    db.query(DogWalkerAvailability).filter(
+        DogWalkerAvailability.dog_walker_profile_id == profile.id,
+        DogWalkerAvailability.availability_date.in_(dates),
+    ).delete(synchronize_session=False)
     seen = set()
     for item in items:
         start_datetime = datetime.combine(date.today(), item.start_time)
         end_datetime = datetime.combine(date.today(), item.end_time)
-        if item.start_time.minute or item.start_time.second or item.start_time < time(9) or item.start_time.hour > 18 or item.end_time > time(20) or end_datetime - start_datetime != timedelta(hours=2):
-            raise HTTPException(422, "سانس‌ها باید دو ساعته و در بازه ۹ صبح تا ۸ شب باشند")
-        key = (item.weekday, item.start_time)
+        if item.date < date.today() or item.start_time.minute or item.start_time.second or item.start_time < time(9) or item.start_time.hour > 19 or item.end_time > time(20) or end_datetime - start_datetime != timedelta(hours=1):
+            raise HTTPException(422, "سانس‌ها باید یک‌ساعته و در بازه ۹ صبح تا ۸ شب باشند")
+        key = (item.date, item.start_time)
         if key in seen:
             raise HTTPException(422, "یک سانس را دوبار انتخاب نکنید")
         seen.add(key)
-        db.add(DogWalkerAvailability(dog_walker_profile_id=profile.id, start_time=item.start_time, end_time=item.end_time, capacity=item.capacity))
-    db.commit(); return my_availability(user, db)
+        db.add(DogWalkerAvailability(
+            dog_walker_profile_id=profile.id,
+            availability_date=item.date,
+            weekday=(item.date.weekday() + 2) % 7,
+            start_time=item.start_time,
+            end_time=item.end_time,
+            capacity=item.capacity,
+        ))
+    db.commit(); return my_availability(availability_date=next(iter(dates)), user=user, db=db)
+
+@walker.delete("/me/availability/{availability_id}")
+def delete_availability(availability_id: int, user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
+    profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
+    if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
+    item = db.scalar(select(DogWalkerAvailability).where(
+        DogWalkerAvailability.id == availability_id,
+        DogWalkerAvailability.dog_walker_profile_id == profile.id,
+    ))
+    if not item: raise HTTPException(404, "سانس پیدا نشد")
+    if item.availability_date is None:
+        raise HTTPException(409, "سانس‌های قدیمی هفتگی قابل حذف از این بخش نیستند")
+    active_bookings = db.scalar(select(func.count(DogWalkerBooking.id)).where(
+        DogWalkerBooking.dog_walker_profile_id == profile.id,
+        DogWalkerBooking.booking_date == item.availability_date,
+        DogWalkerBooking.start_at == _walker_slot_start_utc(item.availability_date, item.start_time),
+        DogWalkerBooking.status.in_(["pending", "confirmed"]),
+    )) or 0
+    if active_bookings:
+        raise HTTPException(409, "این سانس درخواست رزرو دارد و قابل حذف نیست")
+    db.delete(item); db.commit()
+    return {"deleted": True, "id": availability_id}
 
 @walker.get("/me/bookings")
 def my_walker_bookings(user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
     profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
     if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
-    return list(db.scalars(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id).order_by(DogWalkerBooking.start_at.desc())).all())
+    bookings = list(db.scalars(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id).order_by(DogWalkerBooking.start_at.desc())).all())
+    result = []
+    for booking in bookings:
+        customer_profile = db.scalar(select(CustomerProfile).where(CustomerProfile.user_id == booking.customer_id))
+        customer = db.get(User, booking.customer_id)
+        address = db.get(CustomerAddress, booking.address_id)
+        pets = list(db.scalars(select(Pet).where(Pet.id.in_(booking.pet_ids or []))).all()) if booking.pet_ids else []
+        result.append({
+            "id": booking.id,
+            "dog_walker_profile_id": booking.dog_walker_profile_id,
+            "customer_id": booking.customer_id,
+            "address_id": booking.address_id,
+            "booking_date": booking.booking_date,
+            "start_at": booking.start_at,
+            "end_at": booking.end_at,
+            "status": booking.status,
+            "pet_ids": booking.pet_ids,
+            "pet_names": [pet.name for pet in pets],
+            "customer_note": booking.customer_note,
+            "total_amount": booking.total_amount,
+            "customer_full_name": customer_profile.full_name if customer_profile else (customer.email if customer else "—"),
+            "customer_phone": customer_profile.phone_number if customer_profile else None,
+            "address_label": address.label if address else None,
+            "address": address.address if address else None,
+            "postal_code": address.postal_code if address else None,
+        })
+    return result
+
+@walker.post("/me/bookings/{booking_id}/{decision}")
+def decide_walker_booking(booking_id: int, decision: str, user: User = Depends(require_roles(UserRole.dog_walker)), db: Session = Depends(get_db)):
+    profile = db.scalar(select(DogWalkerProfile).where(DogWalkerProfile.user_id == user.id))
+    if not profile: raise HTTPException(404, "ابتدا پروفایل را تکمیل کنید")
+    if decision not in {"confirm", "reject"}: raise HTTPException(400, "تصمیم نامعتبر است")
+    booking = db.scalar(select(DogWalkerBooking).where(
+        DogWalkerBooking.id == booking_id,
+        DogWalkerBooking.dog_walker_profile_id == profile.id,
+    ))
+    if not booking: raise HTTPException(404, "رزرو پیدا نشد")
+    if booking.status != "pending": raise HTTPException(409, "این درخواست قبلاً بررسی شده است")
+    start_at = booking.start_at if booking.start_at.tzinfo else booking.start_at.replace(tzinfo=timezone.utc)
+    if start_at <= datetime.now(timezone.utc): raise HTTPException(409, "زمان این درخواست گذشته است")
+    booking.status = "confirmed" if decision == "confirm" else "rejected"
+    db.commit(); db.refresh(booking)
+    return booking
 
 @walker.post("/bookings")
 def book_walker(payload: BookingIn, user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
@@ -379,11 +492,16 @@ def book_walker(payload: BookingIn, user: User = Depends(require_roles(UserRole.
     if not requested_times: raise HTTPException(422, "حداقل یک سانس را انتخاب کنید")
     if len(set(requested_times)) != len(requested_times): raise HTTPException(422, "یک سانس را دوبار انتخاب نکنید")
     created = []
-    persian_weekday = (payload.booking_date.weekday() + 2) % 7
     for selected_time in requested_times:
-        start = datetime.combine(payload.booking_date, selected_time, tzinfo=timezone.utc); end = start + timedelta(hours=2)
-        slot_end_time = (datetime.combine(payload.booking_date, selected_time) + timedelta(hours=2)).time()
-        available = db.scalar(select(DogWalkerAvailability).where(DogWalkerAvailability.dog_walker_profile_id == profile.id, DogWalkerAvailability.weekday == persian_weekday, DogWalkerAvailability.start_time == selected_time, DogWalkerAvailability.end_time == slot_end_time, DogWalkerAvailability.is_active.is_(True)).with_for_update())
+        start = _walker_slot_start_utc(payload.booking_date, selected_time); end = start + timedelta(hours=1)
+        slot_end_time = (datetime.combine(payload.booking_date, selected_time) + timedelta(hours=1)).time()
+        available = db.scalar(select(DogWalkerAvailability).where(
+            DogWalkerAvailability.dog_walker_profile_id == profile.id,
+            DogWalkerAvailability.availability_date == payload.booking_date,
+            DogWalkerAvailability.start_time == selected_time,
+            DogWalkerAvailability.end_time == slot_end_time,
+            DogWalkerAvailability.is_active.is_(True),
+        ).with_for_update())
         if not available: raise HTTPException(409, f"سانس {selected_time.strftime('%H:%M')} در برنامه dog walker آزاد نیست")
         existing = db.scalars(select(DogWalkerBooking).where(DogWalkerBooking.dog_walker_profile_id == profile.id, DogWalkerBooking.booking_date == payload.booking_date, DogWalkerBooking.start_at == start, DogWalkerBooking.status.in_(["pending", "confirmed"]))).all()
         booked_pets = sum(len(item.pet_ids or []) for item in existing)
@@ -393,6 +511,45 @@ def book_walker(payload: BookingIn, user: User = Depends(require_roles(UserRole.
     db.add_all(created); db.commit()
     for item in created: db.refresh(item)
     return created
+
+@customer.get("/me/dog-walker-bookings")
+def my_dog_walker_bookings(user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(DogWalkerBooking, DogWalkerProfile.full_name)
+        .join(DogWalkerProfile, DogWalkerProfile.id == DogWalkerBooking.dog_walker_profile_id)
+        .where(DogWalkerBooking.customer_id == user.id)
+        .order_by(DogWalkerBooking.start_at.desc())
+    ).all()
+    return [{
+        "id": booking.id,
+        "dog_walker_profile_id": booking.dog_walker_profile_id,
+        "customer_id": booking.customer_id,
+        "address_id": booking.address_id,
+        "booking_date": booking.booking_date,
+        "start_at": booking.start_at,
+        "end_at": booking.end_at,
+        "status": booking.status,
+        "pet_ids": booking.pet_ids,
+        "customer_note": booking.customer_note,
+        "total_amount": booking.total_amount,
+        "walker_name": walker_name,
+    } for booking, walker_name in rows]
+
+@customer.post("/me/dog-walker-bookings/{booking_id}/cancel")
+def cancel_my_dog_walker_booking(booking_id: int, user: User = Depends(require_roles(UserRole.customer)), db: Session = Depends(get_db)):
+    booking = db.scalar(select(DogWalkerBooking).where(
+        DogWalkerBooking.id == booking_id,
+        DogWalkerBooking.customer_id == user.id,
+    ))
+    if not booking: raise HTTPException(404, "درخواست پیاده‌روی پیدا نشد")
+    if booking.status not in {"pending", "confirmed"}:
+        raise HTTPException(409, "این درخواست دیگر قابل لغو نیست")
+    start_at = booking.start_at if booking.start_at.tzinfo else booking.start_at.replace(tzinfo=timezone.utc)
+    if start_at <= datetime.now(timezone.utc):
+        raise HTTPException(409, "پس از شروع زمان پیاده‌روی امکان لغو وجود ندارد")
+    booking.status = "cancelled_by_customer"
+    db.commit(); db.refresh(booking)
+    return booking
 
 @admin.get("/dog-walkers")
 def admin_walkers(_: User = Depends(require_roles(UserRole.admin)), db: Session = Depends(get_db)):

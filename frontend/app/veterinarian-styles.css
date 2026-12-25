@@ -11,7 +11,8 @@
 @media(max-width:700px){.public-vet-toolbar{grid-template-columns:1fr}.public-vet-list{grid-template-columns:1fr}}
 
 /* Keep the admin veterinarian detail cards and action buttons visually separated. */
-.admin-actions{display:flex;flex-wrap:wrap;gap:10px}
+.admin-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.admin-actions>.customer-primary,.admin-actions>.customer-secondary{margin-top:0;min-height:48px;box-sizing:border-box}
 .admin-actions button{margin-top:0}
 .veterinarian-page .customer-content > .customer-panel{margin-top:16px}
 .confirm-modal-backdrop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:20px;background:rgba(25,34,40,.42);backdrop-filter:blur(4px)}

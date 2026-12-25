@@ -6,7 +6,6 @@ import { apiFetch, CustomerAddress, DogWalker, DogWalkerAvailability, Pet, media
 import { SelectOption } from '@/components/ui-controls';
 
 const pricePerSlot = 400000;
-const weekdays = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
 const addAddressValue = '__add_address__';
 
 function toman(value: number) {
@@ -51,11 +50,11 @@ export default function DogWalkersPage() {
       .catch(() => setPeriods([]));
   }, [selected]);
 
-  const groupedPeriods = useMemo(() => weekdays.map((label, weekday) => ({
-    label,
-    weekday,
-    slots: periods.filter((item) => item.weekday === weekday),
-  })).filter((group) => group.slots.length), [periods]);
+  const groupedPeriods = useMemo(() => {
+    const grouped = new Map<string, DogWalkerAvailability[]>();
+    periods.forEach((item) => grouped.set(item.date, [...(grouped.get(item.date) || []), item]));
+    return Array.from(grouped.entries()).map(([date, slots]) => ({ date, label: jalaliDate(date), slots }));
+  }, [periods]);
 
   function togglePet(id: number) {
     setSelectedPets((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
@@ -83,7 +82,7 @@ export default function DogWalkersPage() {
         body: JSON.stringify({
           walker_id: selected,
           address_id: Number(address),
-          booking_date: selectedSlot.booking_date,
+          booking_date: selectedSlot.date,
           start_times: [`${selectedSlot.start_time.slice(0, 5)}:00`],
           pet_ids: selectedPets,
           customer_note: note || null,
@@ -105,7 +104,7 @@ export default function DogWalkersPage() {
       <h2>{walker.full_name}</h2><p>{walker.biography || 'معرفی ثبت نشده است.'}</p><small>محدوده: {walker.service_area || 'ثبت نشده'} · {walker.customer_count} مشتری فعال</small>
       <button className="primary-button" onClick={() => { setSelected(walker.id); setMessage(''); setError(''); }}>انتخاب سانس و ثبت رزرو</button>
       {selected === walker.id && <form className="walker-booking-form" onSubmit={book}>
-        <fieldset><legend>سانس‌های آزاد هفته</legend>{groupedPeriods.length ? groupedPeriods.map((group) => <div className="walker-day-group" key={group.weekday}><strong>{group.label} · {jalaliDate(group.slots[0].booking_date || '')}</strong><div className="walker-slot-grid">{group.slots.map((slot) => <button type="button" className={selectedSlot?.id === slot.id ? 'walker-time-slot selected' : 'walker-time-slot'} key={slot.id} onClick={() => chooseSlot(slot)}><b>{slot.start_time.slice(0, 5)} تا {slot.end_time.slice(0, 5)}</b><small>ظرفیت باقی‌مانده: {slot.remaining_capacity ?? slot.capacity}</small></button>)}</div></div>) : <small>در حال حاضر سانس آزادی ثبت نشده است.</small>}</fieldset>
+        <fieldset><legend>سانس‌های آزاد</legend>{groupedPeriods.length ? groupedPeriods.map((group) => <div className="walker-day-group" key={group.date}><strong>{group.label}</strong><div className="walker-slot-grid">{group.slots.map((slot) => <button type="button" className={selectedSlot?.id === slot.id ? 'walker-time-slot selected' : 'walker-time-slot'} key={slot.id} onClick={() => chooseSlot(slot)}><b>{slot.start_time.slice(0, 5)} تا {slot.end_time.slice(0, 5)}</b><small>ظرفیت باقی‌مانده: {slot.remaining_capacity ?? slot.capacity}</small></button>)}</div></div>) : <small>در حال حاضر سانس آزادی ثبت نشده است.</small>}</fieldset>
         <label>آدرس محل خدمت<SelectOption aria-label="آدرس محل خدمت" value={address} onChange={(value) => value === addAddressValue ? router.push('/dashboard/customer/profile') : setAddress(value)} options={addresses.length ? addresses.map((item) => ({ value: String(item.id), label: `${item.label} — ${item.address}` })) : [{ value: addAddressValue, label: 'آدرسی ندارید — افزودن آدرس' }]} /></label>
         {!addresses.length && <button type="button" className="customer-secondary" onClick={() => router.push('/dashboard/customer/profile')}>افزودن آدرس</button>}
         <fieldset><legend>پت‌ها (انتخاب چندتایی)</legend>{pets.length ? pets.map((pet) => <label className="slot-check" key={pet.id}><input type="checkbox" checked={selectedPets.includes(pet.id)} onChange={() => togglePet(pet.id)} />{pet.name}</label>) : <small>ابتدا یک پت ثبت کنید.</small>}</fieldset>

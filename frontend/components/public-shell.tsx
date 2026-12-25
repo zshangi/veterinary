@@ -7,7 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { AuthForm } from "@/components/auth-form";
 
-type Role = "admin" | "pet_shop_manager" | "veterinarian" | "dog_walker" | "customer";
+type Role =
+  | "admin"
+  | "pet_shop_manager"
+  | "veterinarian"
+  | "dog_walker"
+  | "customer";
 function dashboardPath(role: Role) {
   if (role === "dog_walker") return "/dashboard/dog-walker";
   return role === "pet_shop_manager"
@@ -88,11 +93,19 @@ function drawerLinks(role: Role | null) {
       ["پروفایل من", "/dashboard/veterinarian/profile", "user"],
       ["نوبت‌های من", "/dashboard/veterinarian/appointments", "calendar"],
       ["برنامه کاری", "/dashboard/veterinarian/availability", "calendar"],
-      ["برنامه کاری مشاوره تغذیه", "/dashboard/veterinarian/nutrition-availability", "calendar"],
+      [
+        "برنامه کاری مشاوره تغذیه",
+        "/dashboard/veterinarian/nutrition-availability",
+        "calendar",
+      ],
       ["گفت‌وگوها", "/dashboard/veterinarian/appointments", "triage"],
     ] as const;
   if (role === "dog_walker")
-    return [["داشبورد dog walker", "/dashboard/dog-walker", "user"], ["پروفایل من", "/dashboard/dog-walker/profile", "user"], ["زمان‌های آزاد", "/dashboard/dog-walker/availability", "calendar"]] as const;
+    return [
+      ["داشبورد dog walker", "/dashboard/dog-walker", "user"],
+      ["پروفایل من", "/dashboard/dog-walker/profile", "user"],
+      ["زمان‌های آزاد", "/dashboard/dog-walker/availability", "calendar"],
+    ] as const;
   if (role === "customer")
     return [
       ["داشبورد من", "/dashboard/customer", "home"],
@@ -108,7 +121,7 @@ function drawerLinks(role: Role | null) {
     ] as const;
   return [
     ["خانه", "/", "home"],
-    ["ویزیت آنلاین", "/online-visit", "calendar"],
+    ["مشاوره آنلاین", "/online-visit", "calendar"],
     ["مشاوره تغذیه", "/nutrition-consultation", "calendar"],
     ["فروشگاه", "/shop", "shop"],
     ["تریاژ", "/triage", "triage"],
@@ -186,7 +199,10 @@ export function PublicHeader() {
         <div className="container header-inner">
           <div className="mobile-header-auth">
             {loading ? (
-              <span className="mobile-header-auth-placeholder" aria-hidden="true" />
+              <span
+                className="mobile-header-auth-placeholder"
+                aria-hidden="true"
+              />
             ) : user ? (
               <button
                 className="header-mobile-account"
@@ -219,7 +235,7 @@ export function PublicHeader() {
           </Link>
           <nav className="desktop-nav">
             <Link className="online-visit-nav" href="/online-visit">
-              ویزیت آنلاین
+              مشاوره آنلاین
             </Link>
             <Link href="/nutrition-consultation">مشاوره تغذیه</Link>
             <Link href="/shop">فروشگاه</Link>
@@ -228,7 +244,11 @@ export function PublicHeader() {
             <Link href="/blog">مجله</Link>
           </nav>
           <div className="header-actions">
-            <Link className="shop-cart-header" href="/shop/cart" aria-label="سبد خرید">
+            <Link
+              className="shop-cart-header"
+              href="/shop/cart"
+              aria-label="سبد خرید"
+            >
               <Icon name="cart" />
             </Link>
             {loading ? (
@@ -300,7 +320,9 @@ export function PublicHeader() {
                         ? "مشتری"
                         : user.role === "admin"
                           ? "مدیر"
-                          : user.role === "dog_walker" ? "dog walker" : "مدیر فروشگاه"}
+                          : user.role === "dog_walker"
+                            ? "dog walker"
+                            : "مدیر فروشگاه"}
                   </small>
                 </span>
               </>
@@ -482,7 +504,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         <div className="container">
           <span>پپیتوس؛ همراه مطمئن شما و حیوان خانگی‌تان</span>
           <nav className="footer-service-links" aria-label="خدمات پپیتوس">
-            <Link href="/online-visit">دریافت نوبت ویزیت آنلاین</Link>
+            <Link href="/online-visit">دریافت نوبت مشاوره آنلاین</Link>
             <Link href="/nutrition-consultation">دریافت نوبت مشاور تغذیه</Link>
             <Link href="/emergency">راهنمای اورژانس</Link>
           </nav>
