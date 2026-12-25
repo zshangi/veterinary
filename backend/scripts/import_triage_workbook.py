@@ -70,18 +70,21 @@ def read_workbook(path: Path) -> tuple[str, list[dict[str, str | int]]]:
         rows: list[dict[str, str | int]] = []
         for row in worksheet.findall("m:sheetData/m:row", NS):
             row_number = int(row.attrib["r"])
-            if row_number == 1 or not 2 <= row_number <= 333:
+            if row_number == 1:
                 continue
             values: dict[str, str | int] = {"source_row": row_number, "source_sheet": sheet_name}
             for cell in row.findall("m:c", NS):
                 column = re.match(r"[A-Z]+", cell.attrib["r"]).group(0)
                 if column in {"A", "B", "C", "D"}:
                     values[column] = cell_value(cell, shared_strings)
-            if not str(values.get("A", "")):
-                raise ValueError(f"Missing symptom title at {sheet_name}!A{row_number}")
+            # Workbooks may contain formatted but empty rows after the data.
+            # Import every row with a symptom title instead of relying on a
+            # fixed row limit from an older workbook revision.
+            if not str(values.get("A", "")).strip():
+                continue
             rows.append(values)
-        if len(rows) != 332:
-            raise ValueError(f"Expected 332 symptom rows, found {len(rows)}")
+        if not rows:
+            raise ValueError("No symptom rows found in workbook")
         return sheet_name, rows
 
 
