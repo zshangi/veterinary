@@ -13,6 +13,7 @@ import {
   TriageSymptom,
   TriageSymptomPage,
 } from "@/lib/api";
+import { ServiceIntro } from "@/components/service-intro";
 
 type Step = "intro" | "pet" | "symptoms" | "questions" | "result" | "history";
 type StoredState = {
@@ -287,19 +288,17 @@ export function TriageExperience({
   if (!user || user.role !== "customer")
     return (
       <main className="triage-page">
-        <div className="triage-container">
-          <section className="triage-card triage-auth-required">
-            <span className="triage-kicker">دسترسی مشتری</span>
-            <h1>ورود به تریاژ پپیتوس</h1>
-            <p>برای استفاده از سیستم تریاژ، ابتدا وارد حساب کاربری خود شوید.</p>
-            <Link
-              className="customer-primary triage-wide-button"
-              href="/login?next=%2Ftriage"
-            >
-              ورود به حساب
-            </Link>
-          </section>
-        </div>
+        <ServiceIntro
+          icon="pulse"
+          title="تریاژ پت"
+          lead="در چند دقیقه بفهمید وضعیت پت چقدر فوری است."
+          steps={["ابتدا با حساب مشتری وارد شوید.", "مشخصات پت را ثبت کنید.", "علائم را انتخاب کنید و به پرسش‌ها پاسخ دهید.", "نتیجه و قدم بعدی را ببینید."]}
+          note="این راهنما مقدماتی است و جایگزین معاینه یا تشخیص دامپزشک نیست."
+        >
+          <Link className="customer-primary triage-wide-button" href="/login?next=%2Ftriage">
+            ورود به حساب
+          </Link>
+        </ServiceIntro>
       </main>
     );
   return (
@@ -359,29 +358,20 @@ export function TriageExperience({
           </div>
         )}
         {step === "intro" && (
-          <section className="triage-hero">
-            <span className="triage-kicker">مراقبت آگاهانه از حیوان خانگی</span>
-            <h1>وقتی نگران پتت هستی، از اینجا شروع کن.</h1>
-            <p>
-              ابتدا پت موردنظر را انتخاب کنید، سپس علائم و اطلاعات تکمیلی را
-              وارد کنید.
-            </p>
-            <div className="triage-safety">
-              <strong>توجه مهم</strong>
-              <span>
-                این راهنما مقدماتی است و جایگزین معاینه یا تشخیص دامپزشک نیست.
-              </span>
-            </div>
-            <button
-              className="customer-primary triage-wide-button"
-              onClick={startTriage}
-            >
-              شروع تریاژ <span>←</span>
+          <ServiceIntro
+            icon="pulse"
+            title="تریاژ پت"
+            lead="در چند دقیقه بفهمید وضعیت پت چقدر فوری است."
+            steps={["وارد حساب کاربری شوید.", "مشخصات پت را ثبت یا انتخاب کنید.", "علائم را انتخاب کنید و به پرسش‌ها پاسخ دهید.", "نتیجه و قدم بعدی را ببینید."]}
+            note="این راهنما مقدماتی است و جایگزین معاینه یا تشخیص دامپزشک نیست."
+          >
+            <button className="customer-primary triage-wide-button" onClick={startTriage}>
+              شروع تریاژ
             </button>
             <button className="triage-history-button" onClick={openHistory}>
               مشاهده تاریخچه تریاژ
             </button>
-          </section>
+          </ServiceIntro>
         )}
         {step === "pet" && (
           <section className="triage-card">

@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { AuthForm } from "@/components/auth-form";
+import { BrandIcon } from "@/components/brand-icon";
+
+const openAccountEvent = "petora-open-account";
 
 type Role =
   | "admin"
@@ -151,6 +154,11 @@ export function PublicHeader() {
     return () => document.removeEventListener("keydown", close);
   }, []);
   useEffect(() => {
+    const open = () => (user ? setAccountOpen(true) : setAuthSheet("login"));
+    window.addEventListener(openAccountEvent, open);
+    return () => window.removeEventListener(openAccountEvent, open);
+  }, [user]);
+  useEffect(() => {
     document.body.classList.toggle(
       "drawer-open",
       drawerOpen || accountOpen || Boolean(authSheet),
@@ -244,6 +252,9 @@ export function PublicHeader() {
             <Link href="/blog">مجله</Link>
           </nav>
           <div className="header-actions">
+            <Link className="header-search" href="/shop" aria-label="جست‌وجو در فروشگاه">
+              <BrandIcon name="search" />
+            </Link>
             <Link
               className="shop-cart-header"
               href="/shop/cart"
@@ -469,28 +480,19 @@ export function PublicHeader() {
 }
 
 export function BottomNav() {
+  const pathname = usePathname();
+  const item = (href: string) =>
+    `flex flex-col items-center gap-0.5 text-tiny font-bold ${pathname === href ? "!text-brand-dark" : "!text-mist"}`;
   return (
-    <nav className="bottom-nav" aria-label="ناوبری اصلی">
-      <Link className="active" href="/">
-        <Icon name="home" />
-        <span>خانه</span>
+    <nav className="tw fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid h-[62px] grid-cols-5 items-center rounded-[26px] bg-white/95 shadow-[0_6px_28px_rgba(39,52,59,0.16)] backdrop-blur md:hidden" aria-label="ناوبری اصلی">
+      <Link href="/" className={item("/")}><BrandIcon name="home" />خانه</Link>
+      <Link href="/#services-title" className={item("/#services-title")}><BrandIcon name="grid" />خدمات</Link>
+      <Link href="/triage" className="-mt-8 flex flex-col items-center gap-0.5 text-tiny font-bold !text-brand-dark">
+        <span className="grid h-[52px] w-[52px] place-items-center rounded-full border-4 border-white bg-gradient-to-br from-brand to-brand-dark text-white shadow-lg"><BrandIcon name="paw" className="h-6 w-6" /></span>
+        تریاژ
       </Link>
-      <Link href="/online-visit">
-        <Icon name="calendar" />
-        <span>ویزیت</span>
-      </Link>
-      <Link href="/nutrition-consultation">
-        <Icon name="calendar" />
-        <span>تغذیه</span>
-      </Link>
-      <Link href="/triage">
-        <Icon name="triage" />
-        <span>تریاژ</span>
-      </Link>
-      <Link href="/emergency">
-        <Icon name="triage" />
-        <span>اورژانس</span>
-      </Link>
+      <Link href="/shop/cart" className={item("/shop/cart")}><BrandIcon name="bag" />سبد خرید</Link>
+      <button type="button" className={item("account")} onClick={() => window.dispatchEvent(new Event(openAccountEvent))}><BrandIcon name="user" />حساب من</button>
     </nav>
   );
 }
@@ -507,6 +509,9 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
             <Link href="/online-visit">دریافت نوبت مشاوره آنلاین</Link>
             <Link href="/nutrition-consultation">دریافت نوبت مشاور تغذیه</Link>
             <Link href="/emergency">راهنمای اورژانس</Link>
+            <Link href="/grooming">گرومینگ</Link>
+            <Link href="/lost-pets">گمشدگان</Link>
+            <Link href="/found-pets">پیداشدگان</Link>
           </nav>
         </div>
       </footer>

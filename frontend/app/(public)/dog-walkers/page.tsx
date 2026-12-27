@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch, CustomerAddress, DogWalker, DogWalkerAvailability, Pet, mediaUrl } from '@/lib/api';
 import { SelectOption } from '@/components/ui-controls';
+import { PetCta, ServiceIntro } from '@/components/service-intro';
 
 const pricePerSlot = 400000;
 const addAddressValue = '__add_address__';
@@ -98,7 +99,7 @@ export default function DogWalkersPage() {
   }
 
   return <main className="dashboard-main"><div className="container dog-walkers-page">
-    <div className="placeholder-card dog-walkers-hero"><span className="badge">پیاده‌روی سگ</span><h1>داگ‌واکرهای تأییدشده</h1><p>سانس‌های آزاد را ببینید و بدون انتخاب تاریخ، نزدیک‌ترین زمان قابل‌رزرو را انتخاب کنید.</p></div>
+    <ServiceIntro icon="paw" title="خدمات پیاده‌روی" lead="داگ‌واکر تأییدشده، هر سانس یک ساعت." steps={["وارد حساب کاربری شوید.", "مشخصات پت را وارد کنید.", "آدرس را دقیق ثبت کنید.", "داگ‌واکر و سانس یک‌ساعته را انتخاب کنید."]}><PetCta /></ServiceIntro>
     <div className="dog-walkers-grid">{items.map((walker) => <article className="placeholder-card shop-card walker-public-card" key={walker.id}>
       {walker.photo_url && <img className="walker-photo" src={mediaUrl(walker.photo_url) || ''} alt={walker.full_name} />}
       <h2>{walker.full_name}</h2><p>{walker.biography || 'معرفی ثبت نشده است.'}</p><small>محدوده: {walker.service_area || 'ثبت نشده'} · {walker.customer_count} مشتری فعال</small>
@@ -115,6 +116,6 @@ export default function DogWalkersPage() {
       </form>}
     </article>)}</div>
     {!items.length && <div className="placeholder-card"><p>{error || 'در حال حاضر داگ‌واکر تأییدشده‌ای در دسترس نیست.'}</p></div>}
-    {(message || error) && <p className={error ? 'form-error' : 'form-success'}>{error || message}</p>}
+    {(message || (error && items.length > 0)) && <p className={error ? 'form-error' : 'form-success'}>{error || message}</p>}
   </div></main>;
 }

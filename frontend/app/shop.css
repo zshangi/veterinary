@@ -14,7 +14,7 @@
 }
 .cart-item h2 {
   margin: 0 0 5px;
-  font-size: 17px;
+  font-size: 11px;
 }
 .cart-item strong,
 .cart-total {
@@ -109,14 +109,14 @@
 .shop-card-copy h2 {
   margin: 0;
   color: var(--text);
-  font-size: 16px;
+  font-size: 11px;
   line-height: 1.45;
 }
 .shop-card-title-row > strong {
   flex: 0 0 auto;
   margin-top: 14px;
   color: var(--blue);
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
 }
 .shop-card-title-row > strong span {
@@ -158,7 +158,7 @@
   display: inline-block;
   margin-bottom: 14px;
   color: var(--blue);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
 }
 .shop-detail-card {
@@ -194,11 +194,11 @@
 }
 .shop-detail-copy h1 {
   color: var(--text);
-  font-size: 28px;
+  font-size: 11px;
 }
 .shop-detail-copy > strong {
   color: var(--blue);
-  font-size: 18px;
+  font-size: 11px;
 }
 .shop-detail-copy .ui-button {
   width: fit-content;

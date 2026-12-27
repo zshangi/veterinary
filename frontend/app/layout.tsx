@@ -11,6 +11,7 @@ import "./triage-styles.css";
 import "./ui-controls.css";
 import "./shop.css";
 import "./admin.css";
+import "./theme.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { AppStartupLoader } from "@/components/app-startup-loader";
 import type { Metadata } from "next";
