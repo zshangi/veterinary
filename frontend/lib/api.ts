@@ -22,6 +22,7 @@ function errorMessage(detail: unknown): string {
   if (Array.isArray(detail)) {
     return detail.map((item) => {
       if (typeof item === 'string') return item;
+      if (item && typeof item === 'object' && 'msg' in item) return String(item.msg);
       if (item && typeof item === 'object' && 'message' in item) return String(item.message);
       return 'اطلاعات واردشده معتبر نیست';
     }).join('، ');
@@ -128,9 +129,9 @@ export type TriageSessionAnswer = { question_id: number; selected_option_id: num
 export type TriageResult = { id: number; overall_severity: TriageSeverity | null; calculation_rule_version: string | null; decision_status: 'pending_rules' | 'calculated' | 'unavailable'; action_type: string | null; symptoms: TriageSymptom[] };
 export type TriageSession = { id: number; user_id: number; pet_id: number; content_version_id: number; status: 'draft' | 'in_progress' | 'completed' | 'abandoned'; started_at: string | null; completed_at: string | null; additional_notes: string | null; symptoms: TriageSymptom[]; answers: TriageSessionAnswer[]; result: TriageResult | null };
 export type EmergencyIconName = 'siren' | 'alert-triangle' | 'heart-pulse' | 'ambulance' | 'biohazard' | 'stethoscope' | 'circle-help' | 'activity';
-export type EmergencyQuestion = { id: number; question: string; answer: string; icon: EmergencyIconName; is_published: boolean; display_order: number; created_at: string; updated_at: string };
+export type EmergencyQuestion = { id: number; question: string; answer: string; icon: EmergencyIconName; icon_url: string | null; is_published: boolean; display_order: number; created_at: string; updated_at: string };
 
-export type AuthUser = { id: number; email: string; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'dog_walker' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
+export type AuthUser = { id: number; email: string; phone_number: string | null; role: 'admin' | 'pet_shop_manager' | 'veterinarian' | 'dog_walker' | 'customer'; account_status: 'active' | 'pending' | 'disabled' };
 export type AdminUser = AuthUser & { created_at: string };
 export type AdminUserPage = { items: AdminUser[]; total: number; offset: number; limit: number };
 export type ShopCategory = { id: number; name: string; parent_id: number | null };

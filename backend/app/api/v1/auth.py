@@ -17,20 +17,19 @@ from app.models import AccountStatus, AuthSession, User, UserRole
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 _attempts: defaultdict[str, list[float]] = defaultdict(list)
+_demo_otps: dict[str, tuple[str, float]] = {}
+OTP_TTL_SECONDS = 300
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=8, max_length=128)
+    phone_number: str = Field(min_length=10, max_length=20)
+    otp: str = Field(min_length=5, max_length=5, pattern=r"^\d{5}$")
     role: Literal["customer", "veterinarian", "dog_walker", "pet_shop_manager"] = "customer"
 
-    @field_validator("email")
+    @field_validator("phone_number")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        normalized = value.strip().casefold()
-        if "@" not in normalized or normalized.startswith("@") or normalized.endswith("@"):
-            raise ValueError("ایمیل معتبر نیست")
-        return normalized
+    def normalize_phone(cls, value: str) -> str:
+        return _normalize_iran_phone(value)
 
 
 class LoginRequest(BaseModel):
@@ -43,9 +42,36 @@ class LoginRequest(BaseModel):
         return value.strip().casefold()
 
 
+class OtpRequest(BaseModel):
+    phone_number: str = Field(min_length=10, max_length=20)
+
+    @field_validator("phone_number")
+    @classmethod
+    def normalize_phone(cls, value: str) -> str:
+        return _normalize_iran_phone(value)
+
+
+class PhoneLoginRequest(OtpRequest):
+    otp: str = Field(min_length=5, max_length=5, pattern=r"^\d{5}$")
+
+
+def _normalize_iran_phone(value: str) -> str:
+    digits = "".join(character for character in value.strip() if character.isdigit())
+    if digits.startswith("0098"):
+        digits = digits[4:]
+    elif digits.startswith("98"):
+        digits = digits[2:]
+    elif digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) != 10 or not digits.startswith("9"):
+        raise ValueError("شماره موبایل ایران معتبر نیست")
+    return f"+98{digits}"
+
+
 class UserResponse(BaseModel):
     id: int
     email: str
+    phone_number: str | None = None
     role: UserRole
     account_status: AccountStatus
 
@@ -70,6 +96,14 @@ def _validate_origin(request: Request, settings: Settings) -> None:
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _consume_demo_otp(phone_number: str, otp: str) -> bool:
+    stored = _demo_otps.get(phone_number)
+    if not stored or stored[1] < time.time() or not secrets.compare_digest(stored[0], otp):
+        return False
+    _demo_otps.pop(phone_number, None)
+    return True
 
 
 def _set_session_cookie(response: Response, token: str, settings: Settings) -> None:
@@ -169,18 +203,73 @@ def register(
 ) -> User:
     _rate_limit(request, settings)
     _validate_origin(request, settings)
-    if db.scalar(select(User).where(User.email == payload.email)):
-        raise HTTPException(status_code=409, detail="این ایمیل قبلاً ثبت شده است")
+    if not _consume_demo_otp(payload.phone_number, payload.otp):
+        raise HTTPException(status_code=400, detail="کد تأیید موبایل نادرست یا منقضی شده است")
+    if db.scalar(select(User).where(User.phone_number == payload.phone_number)):
+        raise HTTPException(status_code=409, detail="این شماره موبایل قبلاً ثبت شده است")
     role = UserRole(payload.role)
     user = User(
-        email=payload.email,
-        password_hash=hash_password(payload.password),
+        email=f"{payload.phone_number.replace('+', '')}@phone.local",
+        phone_number=payload.phone_number,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
         role=role,
         account_status=AccountStatus.pending if role in (UserRole.dog_walker, UserRole.pet_shop_manager) else AccountStatus.active,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
+    return user
+
+
+@router.post("/request-otp")
+def request_otp(
+    payload: OtpRequest,
+    request: Request,
+    settings: Settings = Depends(get_settings),
+):
+    _rate_limit(request, settings)
+    _validate_origin(request, settings)
+    code = str(secrets.randbelow(90000) + 10000)
+    _demo_otps[payload.phone_number] = (code, time.time() + OTP_TTL_SECONDS)
+    return {"phone_number": payload.phone_number, "demo_code": code, "expires_in": OTP_TTL_SECONDS}
+
+
+@router.post("/request-login-otp")
+def request_login_otp(
+    payload: OtpRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    _rate_limit(request, settings)
+    _validate_origin(request, settings)
+    if not db.scalar(select(User).where(User.phone_number == payload.phone_number)):
+        raise HTTPException(status_code=404, detail="این شماره ثبت نشده است؛ ابتدا ثبت‌نام کنید و نقش خود را انتخاب کنید")
+    code = str(secrets.randbelow(90000) + 10000)
+    _demo_otps[payload.phone_number] = (code, time.time() + OTP_TTL_SECONDS)
+    return {"phone_number": payload.phone_number, "demo_code": code, "expires_in": OTP_TTL_SECONDS}
+
+
+@router.post("/login-otp", response_model=UserResponse)
+def login_with_otp(
+    payload: PhoneLoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    _rate_limit(request, settings)
+    _validate_origin(request, settings)
+    user = db.scalar(select(User).where(User.phone_number == payload.phone_number))
+    if not user:
+        raise HTTPException(status_code=404, detail="این شماره ثبت نشده است؛ ابتدا ثبت‌نام کنید و نقش خود را انتخاب کنید")
+    if not _consume_demo_otp(payload.phone_number, payload.otp):
+        raise HTTPException(status_code=400, detail="کد تأیید موبایل نادرست یا منقضی شده است")
+    if user.account_status == AccountStatus.disabled:
+        raise HTTPException(status_code=403, detail="حساب غیرفعال است")
+    token = _new_session(db, user, settings)
+    db.commit()
+    _set_session_cookie(response, token, settings)
     return user
 
 

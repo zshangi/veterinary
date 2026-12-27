@@ -12,15 +12,15 @@
   "theme_color": "#ff7a00",
   "icons": [
     {
-      "src": "/pepitos-icon.png",
-      "sizes": "683x684",
-      "type": "image/png",
+      "src": "/pepitos-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/pepitos-icon.png",
-      "sizes": "683x684",
-      "type": "image/png",
+      "src": "/pepitos-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],

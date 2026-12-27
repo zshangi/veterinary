@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { apiFetch, EmergencyQuestion } from '@/lib/api';
+import { apiFetch, EmergencyQuestion, mediaUrl } from '@/lib/api';
 import { EmergencyIcon } from './emergency-icons';
 
 function safeHtml(value: string) {
@@ -25,5 +25,5 @@ export function EmergencyContent() {
   const [open, setOpen] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => { apiFetch<EmergencyQuestion[]>('/emergency').then(setItems).finally(() => setLoading(false)); }, []);
-  return <main className="emergency-page"><div className="container emergency-container"><span className="badge">راهنمای اورژانسی</span><h1>اورژانس حیوانات خانگی</h1><p className="emergency-intro">پاسخ‌های کاربردی برای موقعیت‌های ضروری؛ در موارد جدی با دامپزشک تماس بگیرید.</p>{loading ? <section className="customer-panel"><p>در حال بارگذاری…</p></section> : !items.length ? <section className="customer-panel emergency-empty"><EmergencyIcon name="circle-help" size={42}/><h2>هنوز محتوایی ثبت نشده است</h2><p>به‌زودی راهنمای اورژانس اینجا منتشر می‌شود.</p></section> : <section className="emergency-accordion">{items.map((item) => <article className={`emergency-item ${open === item.id ? 'open' : ''}`} key={item.id}><button type="button" className="emergency-question" onClick={() => setOpen(open === item.id ? null : item.id)} aria-expanded={open === item.id}><span className="emergency-question-icon"><EmergencyIcon name={item.icon}/></span><strong>{item.question}</strong><span className="emergency-chevron">⌄</span></button>{open === item.id && <div className="emergency-answer" dangerouslySetInnerHTML={{ __html: safeHtml(item.answer) }} />}</article>)}</section>}</div></main>;
+  return <main className="emergency-page"><div className="container emergency-container"><span className="badge">راهنمای اورژانسی</span><h1>اورژانس حیوانات خانگی</h1><p className="emergency-intro">پاسخ‌های کاربردی برای موقعیت‌های ضروری؛ در موارد جدی با دامپزشک تماس بگیرید.</p>{loading ? <section className="customer-panel"><p>در حال بارگذاری…</p></section> : !items.length ? <section className="customer-panel emergency-empty"><EmergencyIcon name="circle-help" size={42}/><h2>هنوز محتوایی ثبت نشده است</h2><p>به‌زودی راهنمای اورژانس اینجا منتشر می‌شود.</p></section> : <section className="emergency-accordion">{items.map((item) => <article className={`emergency-item ${open === item.id ? 'open' : ''}`} key={item.id}><button type="button" className="emergency-question" onClick={() => setOpen(open === item.id ? null : item.id)} aria-expanded={open === item.id}><span className="emergency-question-icon"><img src={mediaUrl(item.icon_url) || '/list-iocn.png'} alt="" /></span><strong>{item.question}</strong><span className="emergency-chevron">⌄</span></button>{open === item.id && <div className="emergency-answer" dangerouslySetInnerHTML={{ __html: safeHtml(item.answer) }} />}</article>)}</section>}</div></main>;
 }

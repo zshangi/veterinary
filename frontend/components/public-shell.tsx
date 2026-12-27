@@ -113,7 +113,7 @@ function drawerLinks(role: Role | null) {
     return [
       ["داشبورد من", "/dashboard/customer", "home"],
       ["حیوانات من", "/dashboard/customer/pets", "pets"],
-      ["نوبت‌های من", "/dashboard/customer/appointments", "calendar"],
+      ["نوبت‌ها و درخواست‌های پیاده‌روی", "/dashboard/customer/appointments", "calendar"],
       ["دریافت نوبت مشاور تغذیه", "/nutrition-consultation", "calendar"],
       ["پروفایل من", "/dashboard/customer/profile", "user"],
     ] as const;
@@ -234,7 +234,7 @@ export function PublicHeader() {
           </div>
           <Link className="logo" href="/">
             <Image
-              src="/logo.png"
+              src="/logo.svg"
               alt="پپیتوس"
               width={126}
               height={49}
@@ -252,7 +252,11 @@ export function PublicHeader() {
             <Link href="/blog">مجله</Link>
           </nav>
           <div className="header-actions">
-            <Link className="header-search" href="/shop" aria-label="جست‌وجو در فروشگاه">
+            <Link
+              className="header-search"
+              href="/shop"
+              aria-label="جست‌وجو در فروشگاه"
+            >
               <BrandIcon name="search" />
             </Link>
             <Link
@@ -457,12 +461,6 @@ export function PublicHeader() {
               <Icon name="close" />
             </button>
             <span className="badge">حساب پپیتوس</span>
-            <h2>{authSheet === "login" ? "ورود به پپیتوس" : "ثبت‌نام"}</h2>
-            <p>
-              {authSheet === "login"
-                ? "برای دسترسی به داشبورد خود وارد شوید."
-                : "حساب خود را در پپیتوس بسازید."}
-            </p>
             <AuthForm mode={authSheet} />
             {authSheet === "login" && (
               <p className="auth-sheet-register-prompt">
@@ -484,15 +482,39 @@ export function BottomNav() {
   const item = (href: string) =>
     `flex flex-col items-center gap-0.5 text-tiny font-bold ${pathname === href ? "!text-brand-dark" : "!text-mist"}`;
   return (
-    <nav className="tw fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid h-[62px] grid-cols-5 items-center rounded-[26px] bg-white/95 shadow-[0_6px_28px_rgba(39,52,59,0.16)] backdrop-blur md:hidden" aria-label="ناوبری اصلی">
-      <Link href="/" className={item("/")}><BrandIcon name="home" />خانه</Link>
-      <Link href="/#services-title" className={item("/#services-title")}><BrandIcon name="grid" />خدمات</Link>
-      <Link href="/triage" className="-mt-8 flex flex-col items-center gap-0.5 text-tiny font-bold !text-brand-dark">
-        <span className="grid h-[52px] w-[52px] place-items-center rounded-full border-4 border-white bg-gradient-to-br from-brand to-brand-dark text-white shadow-lg"><BrandIcon name="paw" className="h-6 w-6" /></span>
+    <nav
+      className="tw fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid h-[62px] grid-cols-5 items-center rounded-[26px] bg-white/95 shadow-[0_6px_28px_rgba(39,52,59,0.16)] backdrop-blur md:hidden"
+      aria-label="ناوبری اصلی"
+    >
+      <Link href="/" className={item("/")}>
+        <BrandIcon name="home" />
+        خانه
+      </Link>
+      <Link href="/#services-title" className={item("/#services-title")}>
+        <BrandIcon name="grid" />
+        خدمات
+      </Link>
+      <Link
+        href="/triage"
+        className="-mt-8 flex flex-col items-center gap-0.5 text-tiny font-bold !text-brand-dark"
+      >
+        <span className="grid h-[52px] w-[52px] place-items-center rounded-full border-4 border-white bg-gradient-to-br from-brand to-brand-dark text-white shadow-lg">
+          <BrandIcon name="paw" className="h-6 w-6" />
+        </span>
         تریاژ
       </Link>
-      <Link href="/shop/cart" className={item("/shop/cart")}><BrandIcon name="bag" />سبد خرید</Link>
-      <button type="button" className={item("account")} onClick={() => window.dispatchEvent(new Event(openAccountEvent))}><BrandIcon name="user" />حساب من</button>
+      <Link href="/shop/cart" className={item("/shop/cart")}>
+        <BrandIcon name="bag" />
+        سبد خرید
+      </Link>
+      <button
+        type="button"
+        className={item("account")}
+        onClick={() => window.dispatchEvent(new Event(openAccountEvent))}
+      >
+        <BrandIcon name="user" />
+        حساب من
+      </button>
     </nav>
   );
 }

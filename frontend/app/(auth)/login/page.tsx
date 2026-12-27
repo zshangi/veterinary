@@ -1,4 +1,5 @@
 import { AuthForm } from "@/components/auth-form";
+import Link from "next/link";
 
 export default function LoginPage({
   searchParams,
@@ -20,6 +21,7 @@ export default function LoginPage({
         </p>
       )}
       <AuthForm mode="login" />
+      <Link className="admin-login-link" href="/admin-login">ورود مدیر سامانه</Link>
     </div>
   );
 }

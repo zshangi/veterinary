@@ -22,9 +22,9 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/pepitos-icon.png", sizes: "683x684", type: "image/png" },
+      { url: "/pepitos-icon.svg", type: "image/svg+xml" },
     ],
-    apple: "/pepitos-icon.png",
+    apple: "/pepitos-icon.svg",
   },
   appleWebApp: {
     capable: true,
